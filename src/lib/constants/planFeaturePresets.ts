@@ -17,6 +17,7 @@ export const PRESET_FEATURES = [
   { key: "opening_cash", label: "Opening Cash" },
   { key: "investor_money", label: "Investor Money" },
   { key: "money_tracker", label: "Money Tracker" },
+  { key: "balance_sheet", label: "Balance Sheet" },
   { key: "stock_management", label: "Stock Management" },
   { key: "customer_membership", label: "Customer Membership" },
   { key: "courier_tracking", label: "Courier Tracking" },
