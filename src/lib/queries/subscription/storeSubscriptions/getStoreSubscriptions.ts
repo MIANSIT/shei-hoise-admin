@@ -21,7 +21,7 @@ export async function getStoreSubscriptions() {
         subscription_plans:plan_id (id, name, slug, price_monthly, price_half_yearly, price_yearly),
         subscription_invoices (
           id, invoice_number, status, amount, currency, plan_name, billing_cycle,
-          period_start, period_end, paid_at, created_at
+          period_start, period_end, due_date, paid_at, created_at
         )
       `
       )

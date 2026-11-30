@@ -17,7 +17,9 @@ import {
 import { deleteStoreSubscription } from "@/lib/queries/subscription/storeSubscriptions/deleteStoreSubscription";
 import { createInvoice } from "@/lib/queries/subscription/invoices/createInvoice";
 import { updateInvoice } from "@/lib/queries/subscription/invoices/updateInvoice";
-import { calcCycleAmount, monthsBetween } from "@/lib/utils/billingCycle";
+import { addBillingCycle, calcCycleAmount, monthsBetween } from "@/lib/utils/billingCycle";
+import { withPayLaterInvoice } from "@/lib/utils/payLater";
+import { withoutPendingPlanSwitch } from "@/lib/utils/planSwitch";
 import { promoteDuePlanSwitches } from "@/lib/queries/subscription/storeSubscriptions/promoteDuePlanSwitches";
 import { SubscriptionFormModal } from "@/app/component/subscription/storeSubscriptions/SubscriptionFormModal";
 import { StoreSpendTable } from "@/app/component/subscription/storeSubscriptions/StoreSpendTable";
@@ -288,6 +290,55 @@ export default function StoreSubscriptionsPage() {
     }
   };
 
+  // Opens the store now on an unpaid invoice. The invoice stays unpaid, so the
+  // amount keeps showing as due until it is marked as paid.
+  const handleActivatePayLater = (sub: StoreSubscription, invoiceId: string) => {
+    const inv = sub.subscription_invoices?.find((i) => i.id === invoiceId);
+    if (!inv) return;
+    const start = new Date();
+    const months =
+      inv.billing_cycle === BillingCycle.CUSTOM
+        ? monthsBetween(new Date(inv.period_start), new Date(inv.period_end))
+        : undefined;
+    const end = addBillingCycle(start, inv.billing_cycle, months);
+    const dueDate = new Date(Date.now() + PAYMENT_DETAILS.invoiceDueDays * 24 * 60 * 60 * 1000);
+    const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    // A renewal can be for a different plan than the current one.
+    const planId = plans.find((p) => p.name === inv.plan_name)?.id;
+
+    Modal.confirm({
+      title: "Activate now, pay later?",
+      content: `${sub.stores?.store_name ?? "This store"} will be active from ${fmt(start)} to ${fmt(end)}. Invoice ${inv.invoice_number} (${inv.currency} ${inv.amount.toLocaleString()}) stays unpaid, due ${fmt(dueDate)}.`,
+      okText: "Activate",
+      onOk: async () => {
+        const invRes = await updateInvoice(inv.id, {
+          period_start: start.toISOString(),
+          period_end: end.toISOString(),
+          due_date: dueDate.toISOString(),
+        });
+        const subRes = invRes.success
+          ? await updateStoreSubscription(sub.id, {
+              ...(planId ? { plan_id: planId } : {}),
+              status: SubscriptionStatus.ACTIVE,
+              billing_cycle: inv.billing_cycle,
+              current_period_start: start.toISOString(),
+              current_period_end: end.toISOString(),
+              expires_at: end.toISOString(),
+              canceled_at: null,
+              cancels_at_period_end: false,
+              metadata: withPayLaterInvoice(withoutPendingPlanSwitch(sub.metadata), inv.id),
+            })
+          : invRes;
+        if (subRes.success) {
+          success("Store activated, payment still due");
+          await fetchAll();
+        } else {
+          notifyError("Failed to activate the store");
+        }
+      },
+    });
+  };
+
   const searched = subs.filter((s) => {
     const q = search.toLowerCase();
     return (
@@ -489,6 +540,7 @@ export default function StoreSubscriptionsPage() {
                 onStatusChange={handleStatusChange}
                 onRenew={openRenew}
                 onSyncInvoiceDates={handleSyncInvoiceDates}
+                onActivatePayLater={handleActivatePayLater}
               />
             </div>
           )}

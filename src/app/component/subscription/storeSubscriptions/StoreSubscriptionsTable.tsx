@@ -157,9 +157,17 @@ function PeriodCell({ sub }: { sub: StoreSubscription }) {
   );
 }
 
-function BillingCell({ invoices }: { invoices: Invoice[] }) {
+function BillingCell({
+  invoices,
+  onActivate,
+}: {
+  invoices: Invoice[];
+  onActivate?: (invoiceId: string) => void;
+}) {
   const { paidCount, paidTotal, currency, pending, total } =
     summarizeBilling(invoices);
+
+  const overdue = !!pending && new Date(pending.due_date).getTime() < Date.now();
 
   if (total === 0) {
     return <span className="text-xs text-muted-foreground">No invoices yet</span>;
@@ -179,6 +187,27 @@ function BillingCell({ invoices }: { invoices: Invoice[] }) {
         <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-400">
           {pending.invoice_number} · {INVOICE_STATUS_LABELS[normalizeInvoiceStatus(pending.status)]}
         </div>
+      )}
+      {pending && (
+        <div
+          className={`mt-1 text-[11px] font-semibold ${
+            overdue ? "text-red-600 dark:text-red-400" : "text-orange-700 dark:text-orange-400"
+          }`}
+        >
+          Due {money(Number(pending.amount) || 0, pending.currency)} ·{" "}
+          {overdue ? "overdue since" : "by"} {formatDate(pending.due_date)}
+        </div>
+      )}
+      {pending && onActivate && (
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onActivate(pending.id);
+          }}
+          className="mt-1 block text-[11px] font-bold text-violet-600 dark:text-violet-400 underline hover:opacity-80"
+        >
+          Activate, pay later
+        </button>
       )}
     </div>
   );
@@ -300,6 +329,7 @@ interface Props {
   onStatusChange: (id: string, status: SubscriptionStatus) => void;
   onRenew: (sub: StoreSubscription) => void;
   onSyncInvoiceDates: (sub: StoreSubscription, invoiceId: string) => void;
+  onActivatePayLater: (sub: StoreSubscription, invoiceId: string) => void;
 }
 
 export function StoreSubscriptionsTable({
@@ -311,6 +341,7 @@ export function StoreSubscriptionsTable({
   onStatusChange,
   onRenew,
   onSyncInvoiceDates,
+  onActivatePayLater,
 }: Props) {
   const [openId, setOpenId] = useState<string | null>(null);
   const router = useRouter();
@@ -539,7 +570,15 @@ export function StoreSubscriptionsTable({
                   </td>
 
                   <td className="px-4 py-4">
-                    <BillingCell invoices={invoices} />
+                    <BillingCell
+                      invoices={invoices}
+                      // Not offered while the store is already running on a live period.
+                      onActivate={
+                        sub.status === SubscriptionStatus.ACTIVE && daysToEnd !== null && daysToEnd > 0
+                          ? undefined
+                          : (invoiceId) => onActivatePayLater(sub, invoiceId)
+                      }
+                    />
                   </td>
 
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>

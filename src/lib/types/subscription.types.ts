@@ -145,6 +145,7 @@ export interface StoreSubscription {
     billing_cycle: BillingCycle;
     period_start: string;
     period_end: string;
+    due_date: string;
     paid_at?: string | null;
     created_at: string;
   }[];

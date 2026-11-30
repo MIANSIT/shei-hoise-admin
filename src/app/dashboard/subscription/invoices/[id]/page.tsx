@@ -32,6 +32,7 @@ import { PAYMENT_DETAILS } from "@/lib/constants/paymentDetails";
 import { updateStoreSubscription } from "@/lib/queries/subscription/storeSubscriptions/updateStoreSubscription";
 import { addBillingCycle, monthsBetween } from "@/lib/utils/billingCycle";
 import { withPendingPlanSwitch, withoutPendingPlanSwitch } from "@/lib/utils/planSwitch";
+import { isPayLaterInvoice, withoutPayLaterInvoice } from "@/lib/utils/payLater";
 
 function formatDate(iso?: string | null) {
   if (!iso) return "—";
@@ -92,8 +93,12 @@ const fmtLong = (d: Date) =>
 // the end of the current period for an early renewal (so paid days stack
 // instead of being discarded).
 function defaultPeriodStart(inv: {
-  store_subscriptions?: { current_period_end: string | null } | null;
+  id: string;
+  period_start: string;
+  store_subscriptions?: { current_period_end: string | null; metadata?: Record<string, unknown> } | null;
 }): Date {
+  // Already activated on credit: the paid period is the one in use.
+  if (isPayLaterInvoice(inv.store_subscriptions?.metadata, inv.id)) return new Date(inv.period_start);
   const now = new Date();
   const end = inv.store_subscriptions?.current_period_end
     ? new Date(inv.store_subscriptions.current_period_end)
@@ -162,7 +167,7 @@ export default function InvoiceDetailPage() {
       // Only a period that starts in the future is an "early renewal".
       const isEarlyRenewal = periodStart > now;
       const isPlanSwitch = !!currentPlanId && currentPlanId !== invoice.plan_id;
-      const existingMetadata = (invoice.store_subscriptions?.metadata as Record<string, unknown>) ?? {};
+      const existingMetadata = withoutPayLaterInvoice(invoice.store_subscriptions?.metadata);
       const subscriptionUpdate =
         isPlanSwitch && isEarlyRenewal
           ? {
