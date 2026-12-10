@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { InputNumber, Modal, Select } from "antd";
-import { FileText, CheckCircle, TrendingUp, Clock, AlertCircle } from "lucide-react";
+import { CheckCircle } from "lucide-react";
 import { useSheiNotification } from "@/lib/hooks/useSheiNotification";
 import { getInvoices } from "@/lib/queries/subscription/invoices/getInvoices";
 import { deleteInvoice } from "@/lib/queries/subscription/invoices/deleteInvoice";
@@ -15,6 +15,8 @@ import { isPayLaterInvoice, withoutPayLaterInvoice } from "@/lib/utils/payLater"
 import { SubscriptionInvoice } from "@/lib/types/invoice.types";
 import { BillingCycle, SubscriptionStatus } from "@/lib/types/subscription.types";
 import { InvoicesTable, isOverdue } from "@/app/component/subscription/invoices/InvoicesTable";
+
+import { Empty, FilterBar, PageBody, SearchBox, Skeleton, Stat, Stats, Tabs, money } from "@/app/component/ui/panel";
 
 type InvoiceTab = "all" | "submitted" | "unpaid" | "overdue" | "paid" | "closed";
 
@@ -282,10 +284,16 @@ ${line}` : line;
     setMarkPaidId(inv.id);
   };
 
-  const totalUnpaid = invoices.filter((i) => i.status === "unpaid").length;
-  const totalSubmitted = invoices.filter((i) => i.status === "submitted").length;
-  const totalPaid = invoices.filter((i) => i.status === "paid").length;
-  const totalRevenue = invoices.filter((i) => i.status === "paid").reduce((s, i) => s + i.amount, 0);
+  const sum = (list: SubscriptionInvoice[]) => list.reduce((s, i) => s + i.amount, 0);
+  const unpaid = invoices.filter((i) => i.status === "unpaid");
+  const submitted = invoices.filter((i) => i.status === "submitted");
+  const overdue = invoices.filter(isOverdue);
+  const thisMonth = new Date().toDateString().slice(4, 7) + new Date().getFullYear();
+  const paidThisMonth = invoices.filter((i) => {
+    if (i.status !== "paid" || !i.paid_at) return false;
+    const d = new Date(i.paid_at);
+    return d.toDateString().slice(4, 7) + d.getFullYear() === thisMonth;
+  });
 
   const inputCls =
     "w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/4 text-slate-900 dark:text-slate-100 text-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/40 transition";
@@ -294,140 +302,36 @@ ${line}` : line;
     <>
       <style>{`
         @keyframes fadeSlide { from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)} }
-        @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
       `}</style>
 
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-        {/* Header band */}
-        <div className="bg-white dark:bg-white/2.5 border-b border-slate-200 dark:border-white/7">
-          <div className="max-w-275 mx-auto px-4 sm:px-6 py-6">
-            <div className="flex items-center gap-4">
-              <div className="w-11 h-11 rounded-2xl bg-linear-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
-                <FileText className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                  Invoices
-                </h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                  All subscription invoices — verify payments and manage records
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+      <PageBody>
+          <Stats>
+            <Stat color="amber" label="Awaiting payment" value={money(sum(unpaid))} hint={`${unpaid.length} invoices`} />
+            <Stat label="Needs confirmation" value={money(sum(submitted))} hint={`${submitted.length} invoices`} />
+            <Stat color="blue" label="Paid this month" value={money(sum(paidThisMonth))} hint={`${paidThisMonth.length} invoices`} />
+            <Stat color="rose" label="Overdue" value={money(sum(overdue))} hint={`${overdue.length} invoices`} />
+          </Stats>
 
-        <div className="max-w-275 mx-auto px-4 sm:px-6 py-6 sm:py-8">
-          {/* Stats */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-8">
-            {[
-              {
-                label: "Awaiting Payment",
-                value: totalUnpaid,
-                icon: <Clock className="w-4 h-4" />,
-                color: "text-amber-600 dark:text-amber-400",
-                iconBg: "bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400",
-              },
-              {
-                label: "Submitted",
-                value: totalSubmitted,
-                icon: <AlertCircle className="w-4 h-4" />,
-                color: "text-blue-600 dark:text-blue-400",
-                iconBg: "bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400",
-              },
-              {
-                label: "Paid",
-                value: totalPaid,
-                icon: <CheckCircle className="w-4 h-4" />,
-                color: "text-emerald-600 dark:text-emerald-400",
-                iconBg: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-              },
-              {
-                label: "Total Revenue",
-                value: `৳${totalRevenue.toLocaleString()}`,
-                icon: <TrendingUp className="w-4 h-4" />,
-                color: "text-violet-700 dark:text-violet-400",
-                iconBg: "bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400",
-              },
-            ].map((s) => (
-              <div
-                key={s.label}
-                className="bg-white dark:bg-white/2.5 border border-slate-200 dark:border-white/7 rounded-2xl px-4 sm:px-5 py-4 flex items-center gap-3 sm:gap-4 min-w-0"
-              >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${s.iconBg}`}>
-                  {s.icon}
-                </div>
-                <div className="min-w-0">
-                  <div className={`text-lg sm:text-xl font-extrabold truncate ${s.color}`}>{s.value}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{s.label}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Search */}
-          <input
-            className="w-full mb-4 px-4 py-2.5 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-violet-500/40 transition"
-            placeholder="Search by invoice number, store, plan, email or transaction ID…"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          />
-
-          {/* Status tabs */}
-          <div className="flex gap-1.5 overflow-x-auto pb-1 mb-4">
-            {tabs.map((t) => {
-              const count = searched.filter((inv) => matchesTab(inv, t.key)).length;
-              const active = tab === t.key;
-              const urgent = (t.key === "submitted" || t.key === "overdue") && count > 0;
-              return (
-                <button
-                  key={t.key}
-                  onClick={() => { setTab(t.key); setPage(1); }}
-                  className={`shrink-0 flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold border transition ${
-                    active
-                      ? "bg-violet-600 border-violet-600 text-white"
-                      : "bg-card border-border text-muted-foreground hover:text-foreground hover:bg-accent"
-                  }`}
-                >
-                  {t.label}
-                  <span
-                    className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${
-                      active
-                        ? "bg-white/20 text-white"
-                        : urgent
-                          ? "bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400"
-                          : "bg-muted text-muted-foreground"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <FilterBar>
+            <SearchBox
+              value={search}
+              onChange={(v) => { setSearch(v); setPage(1); }}
+              placeholder="Search invoice, store or transaction ID"
+            />
+            <Tabs
+              value={tab}
+              onChange={(t) => { setTab(t); setPage(1); }}
+              items={tabs.map((t) => ({ ...t, count: searched.filter((inv) => matchesTab(inv, t.key)).length }))}
+            />
+          </FilterBar>
 
           {loading ? (
-            <div className="flex flex-col gap-3">
-              {[...Array(5)].map((_, i) => (
-                <div
-                  key={i}
-                  className="h-16 rounded-2xl bg-slate-200 dark:bg-white/4"
-                  style={{ animation: `pulse 1.5s ease infinite`, animationDelay: `${i * 0.1}s` }}
-                />
-              ))}
-            </div>
+            <Skeleton rows={5} />
           ) : filtered.length === 0 ? (
-            <div className="text-center py-24 bg-card rounded-3xl border border-dashed border-border">
-              <div className="w-16 h-16 rounded-2xl bg-linear-to-br from-violet-100 to-purple-100 dark:from-violet-500/10 dark:to-purple-500/10 flex items-center justify-center mx-auto mb-4">
-                <FileText className="w-8 h-8 text-violet-400" />
-              </div>
-              <div className="text-base font-bold text-muted-foreground">
-                {search || tab !== "all" ? "No invoices match your filter" : "No invoices yet"}
-              </div>
-              <p className="text-sm text-muted-foreground mt-1">
-                Invoices are auto-generated when you assign a plan to a store.
-              </p>
-            </div>
+            <Empty>
+              <b>{search || tab !== "all" ? "No invoices match your filter" : "No invoices yet"}</b>
+              <p className="m-0 mt-1 text-sm">Invoices are auto-generated when you assign a plan to a store.</p>
+            </Empty>
           ) : (
             <div style={{ animation: "fadeSlide 0.2s ease" }}>
               <InvoicesTable
@@ -468,8 +372,7 @@ ${line}` : line;
               )}
             </div>
           )}
-        </div>
-      </div>
+      </PageBody>
 
       {/* Mark Paid Modal */}
       {(() => {

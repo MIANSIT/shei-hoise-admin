@@ -1,7 +1,56 @@
 @import "tailwindcss";
+/* Layered so antd's element resets can't override utility classes */
+@import "antd/dist/reset.css" layer(base);
 
 /* Tailwind v4: make `dark:` follow the .dark class (toggle), not the OS setting */
 @custom-variant dark (&:is(.dark, .dark *));
+
+@theme {
+  --color-violet-50: #f0eefe;
+  --color-violet-100: #eeeaff;
+  --color-violet-200: #dcd8fb;
+  --color-violet-300: #c2bbfa;
+  --color-violet-400: #a094f8;
+  --color-violet-500: #8b7cf7;
+  --color-violet-600: #6d5df6;
+  --color-violet-700: #4c3bd6;
+  --color-violet-800: #3d3480;
+  --color-violet-900: #2a2168;
+  --color-violet-950: #1b1545;
+  --color-slate-50: #f5f5fb;
+  --color-slate-100: #efeefa;
+  --color-slate-200: #e7e6f2;
+  --color-slate-300: #d6d4e4;
+  --color-slate-400: #9a97b8;
+  --color-slate-500: #6f6d8a;
+  --color-slate-600: #54526e;
+  --color-slate-700: #3a3853;
+  --color-slate-800: #232139;
+  --color-slate-900: #17162b;
+  --color-slate-950: #0f0e1f;
+  --color-indigo-50: #f0eefe;
+  --color-indigo-100: #eeeaff;
+  --color-indigo-200: #dcd8fb;
+  --color-indigo-300: #c2bbfa;
+  --color-indigo-400: #a094f8;
+  --color-indigo-500: #8b7cf7;
+  --color-indigo-600: #6d5df6;
+  --color-indigo-700: #4c3bd6;
+  --color-indigo-800: #3d3480;
+  --color-indigo-900: #2a2168;
+  --color-indigo-950: #1b1545;
+  --color-purple-50: #f0eefe;
+  --color-purple-100: #eeeaff;
+  --color-purple-200: #dcd8fb;
+  --color-purple-300: #c2bbfa;
+  --color-purple-400: #a094f8;
+  --color-purple-500: #8b7cf7;
+  --color-purple-600: #6d5df6;
+  --color-purple-700: #4c3bd6;
+  --color-purple-800: #3d3480;
+  --color-purple-900: #2a2168;
+  --color-purple-950: #1b1545;
+}
 
 @theme inline {
   --color-background: var(--background);
@@ -46,24 +95,24 @@
 /* Light theme (default) */
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0); /* White */
-  --foreground: oklch(0.145 0 0); /* Near black */
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(92.8% 0.006 264.531);
-  --accent-foreground: oklch(0.205 0 0);
+  --background: #f5f5fb;
+  --foreground: #17162b;
+  --card: #ffffff;
+  --card-foreground: #17162b;
+  --popover: #ffffff;
+  --popover-foreground: #17162b;
+  --primary: #6d5df6;
+  --primary-foreground: #ffffff;
+  --secondary: #f2f1fa;
+  --secondary-foreground: #17162b;
+  --muted: #f2f1fa;
+  --muted-foreground: #6f6d8a;
+  --accent: #f0eefe;
+  --accent-foreground: #17162b;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: #e7e6f2;
+  --input: #e0deee;
+  --ring: #a094f8;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -81,24 +130,24 @@
 
 /* Dark theme */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
+  --background: #0f0e1f;
+  --foreground: #f1f0fa;
+  --card: #181630;
+  --card-foreground: #f1f0fa;
+  --popover: #1d1b38;
+  --popover-foreground: #f1f0fa;
+  --primary: #8b7cf7;
+  --primary-foreground: #ffffff;
+  --secondary: #23213f;
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
+  --muted: #201e3a;
+  --muted-foreground: #a5a3c4;
+  --accent: #27244a;
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 15%);
+  --ring: #8b7cf7;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -127,6 +176,7 @@
   body {
     background: var(--background);
     color: var(--foreground);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   }
   ::placeholder {
     color: var(--muted-foreground);
@@ -233,4 +283,80 @@
 .ant-pagination .ant-pagination-prev button,
 .ant-pagination .ant-pagination-next button {
   color: var(--foreground);
+}
+
+/* ===========================
+   Super admin building blocks
+   =========================== */
+@layer components {
+  .sh-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: 0 8px 28px rgb(43 36 96 / 4%);
+    min-width: 0;
+  }
+  .sh-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+    border: 1.5px solid #6d5df6;
+    background: #6d5df6;
+    color: #fff;
+    border-radius: 10px;
+    padding: 6px 13px;
+    font-size: 12.5px;
+    font-weight: 700;
+    transition: filter 0.15s;
+  }
+  .sh-btn:hover { filter: brightness(1.1); }
+  .sh-btn:disabled { opacity: 0.6; cursor: default; }
+  .sh-btn-ghost {
+    background: var(--card);
+    color: var(--color-violet-700);
+    border-color: var(--color-violet-200);
+  }
+  .dark .sh-btn-ghost { color: var(--color-violet-300); border-color: var(--input); }
+  .sh-btn-ok { background: #16803c; border-color: #16803c; }
+  .sh-btn-danger { background: var(--card); color: #e34968; border-color: var(--input); }
+  .sh-table { width: 100%; border-collapse: collapse; }
+  .sh-table th {
+    text-align: left;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted-foreground);
+    padding: 8px 10px;
+  }
+  .sh-table td { padding: 12px 10px; border-top: 1px solid var(--border); vertical-align: middle; }
+  .sh-table tbody tr:hover { background: var(--muted); }
+  /* Phones: each row becomes a labelled card */
+  @media (max-width: 700px) {
+    .sh-table, .sh-table tbody { display: block; }
+    .sh-table thead { display: none; }
+    .sh-table tr { display: block; border-top: 1px solid var(--border); padding: 10px 0; }
+    .sh-table td {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border: 0;
+      padding: 5px 0;
+      text-align: right;
+    }
+    .sh-table td::before {
+      content: attr(data-label);
+      color: var(--muted-foreground);
+      font-size: 12px;
+      text-align: left;
+    }
+  }
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
 }

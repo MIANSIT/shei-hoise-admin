@@ -5,9 +5,19 @@ import {
   getAllRequest,
   toggleSolved,
 } from "@/lib/queries/userRequest/getAllRequest";
-import { Table, Tag, Tooltip, Switch } from "antd";
-import type { ColumnsType } from "antd/es/table";
-import { MessageSquare } from "lucide-react";
+import {
+  Avatar, Empty, FilterBar, PageBody, SearchBox, Skeleton, Tabs,
+} from "@/app/component/ui/panel";
+
+type RequestTab = "open" | "solved" | "all";
+
+const matchesTab = (m: { is_solved: boolean }, t: RequestTab) =>
+  t === "all" || !!m.is_solved === (t === "solved");
+
+const replyLink = (m: { email: string; message: string }) => {
+  const short = m.message.length > 50 ? `${m.message.substring(0, 50)}...` : m.message;
+  return `mailto:${m.email}?subject=${encodeURIComponent(`Follow-up on your request: "${short}"`)}`;
+};
 
 interface Message {
   id: string;
@@ -23,6 +33,9 @@ interface Message {
 export default function UserRequestsPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
+  const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<RequestTab>("open");
+  const [limit, setLimit] = useState(20);
 
   useEffect(() => {
     const fetchMessages = async () => {
@@ -45,114 +58,67 @@ export default function UserRequestsPage() {
     }
   };
 
-  const columns: ColumnsType<Message> = [
-    {
-      title: "Name",
-      dataIndex: "full_name",
-      key: "full_name",
-      sorter: (a, b) => a.full_name.localeCompare(b.full_name),
-    },
-    {
-      title: "Email",
-      dataIndex: "email",
-      key: "email",
-      render: (email, record) => {
-        const truncatedMessage =
-          record.message.length > 50
-            ? record.message.substring(0, 50) + "..."
-            : record.message;
-
-        const subject = encodeURIComponent(
-          `Follow-up on your request: "${truncatedMessage}"`
-        );
-
-        const mailtoLink = `mailto:${email}?subject=${subject}`;
-        return (
-          <a
-            href={mailtoLink}
-            className="text-blue-600 dark:text-blue-400 hover:underline"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {email}
-          </a>
-        );
-      },
-    },
-    {
-      title: "Company",
-      dataIndex: "company_name",
-      key: "company_name",
-      sorter: (a, b) =>
-        (a.company_name || "").localeCompare(b.company_name || ""),
-    },
-    {
-      title: "Message",
-      dataIndex: "message",
-      key: "message",
-      render: (text) => (
-        <Tooltip title={text}>
-          <div className="truncate max-w-xs">{text}</div>
-        </Tooltip>
-      ),
-    },
-    {
-      title: "Source",
-      dataIndex: "source",
-      key: "source",
-      render: (source) => <Tag color="blue">{source}</Tag>,
-      filters: [
-        { text: "Web", value: "web" },
-        { text: "Mobile", value: "mobile" },
-      ],
-      onFilter: (value, record) => record.source === value,
-    },
-    {
-      title: "Created At",
-      dataIndex: "created_at",
-      key: "created_at",
-      sorter: (a, b) =>
-        new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
-      render: (date) => new Date(date).toLocaleString(),
-    },
-    {
-      title: "Solved",
-      dataIndex: "is_solved",
-      key: "is_solved",
-      filters: [
-        { text: "Solved", value: true },
-        { text: "Unsolved", value: false },
-      ],
-      onFilter: (value, record) => record.is_solved === value,
-      render: (is_solved: boolean, record: Message) => (
-        <Switch
-          checked={is_solved}
-          onChange={() => handleToggle(record.id, is_solved)}
-          checkedChildren="Solved"
-          unCheckedChildren="Unsolved"
-          style={{
-            backgroundColor: is_solved ? "#52c41a" : "#ff4d4f", // green if solved, red if unsolved
-          }}
-        />
-      ),
-    },
-  ];
+  const q = search.toLowerCase();
+  const searched = messages.filter(
+    (m) => !q || [m.full_name, m.email, m.company_name, m.message].some((v) => v?.toLowerCase().includes(q)),
+  );
+  const visible = searched.filter((m) => matchesTab(m, tab));
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-6 flex items-center gap-2 text-slate-900 dark:text-slate-100">
-        <MessageSquare /> User Requests
-      </h1>
+    <PageBody>
+      <FilterBar>
+        <SearchBox value={search} onChange={setSearch} placeholder="Search name, email or message" />
+        <Tabs
+          value={tab}
+          onChange={(t) => { setTab(t); setLimit(20); }}
+          items={([
+            { key: "open", label: "Open" },
+            { key: "solved", label: "Solved" },
+            { key: "all", label: "All" },
+          ] as const).map((t) => ({ ...t, count: searched.filter((m) => matchesTab(m, t.key)).length }))}
+        />
+      </FilterBar>
 
-      <Table
-        columns={columns}
-        dataSource={messages}
-        rowKey="id"
-        loading={loading}
-        bordered
-        pagination={{ pageSize: 10 }}
-        scroll={{ x: 1200 }}
-      />
-    </div>
+      {loading ? (
+        <Skeleton />
+      ) : visible.length === 0 ? (
+        <Empty>{tab === "open" && !search ? "No open requests. All answered." : "No requests match your filter"}</Empty>
+      ) : (
+        <div className="grid gap-3.5">
+          {visible.slice(0, limit).map((m) => (
+            <article key={m.id} className="sh-card grid gap-2.5 p-5">
+              <div className="flex items-center gap-3">
+                <Avatar name={m.full_name || m.email} />
+                <div className="min-w-0">
+                  <b className="block">{m.full_name}</b>
+                  <small className="block truncate text-muted-foreground">
+                    {[m.company_name, m.email, m.source].filter(Boolean).join(" · ")}
+                  </small>
+                </div>
+              </div>
+              <p className="m-0 whitespace-pre-wrap break-words">{m.message}</p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <small className="mr-auto text-muted-foreground">{new Date(m.created_at).toLocaleString("en-GB")}</small>
+                <a className="sh-btn sh-btn-ghost !no-underline" href={replyLink(m)} target="_blank" rel="noopener noreferrer">
+                  Reply by email
+                </a>
+                <button
+                  type="button"
+                  className={`sh-btn ${m.is_solved ? "sh-btn-ghost" : "sh-btn-ok"}`}
+                  onClick={() => handleToggle(m.id, m.is_solved)}
+                >
+                  {m.is_solved ? "Reopen" : "Mark solved"}
+                </button>
+              </div>
+            </article>
+          ))}
+          {visible.length > limit && (
+            <button type="button" className="sh-btn sh-btn-ghost justify-self-center" onClick={() => setLimit(limit + 20)}>
+              Show more
+            </button>
+          )}
+        </div>
+      )}
+    </PageBody>
   );
 }

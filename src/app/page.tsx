@@ -1,16 +1,5 @@
-import { DesktopLayout } from "@/app/component/common/AuthDesktop";
-// import { MobileLayout } from "../../layout/auth/AuthMobile";
 import LoginPage from "@/app/component/auth/Login";
 
 export default function LoginWrapper() {
-  return (
-    <>
-      {/* Desktop Layout */}
-      <div className=''>
-        <DesktopLayout isAdmin={true}>
-          <LoginPage />
-        </DesktopLayout>
-      </div>
-    </>
-  );
+  return <LoginPage />;
 }

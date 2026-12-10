@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Modal, Select } from "antd";
+import { Modal } from "antd";
 import {
-  Plus, CreditCard, XCircle, Store,
-  FileText, Users, AlertCircle, CheckCircle2, RefreshCw,
+  Plus, FileText, RefreshCw,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useSheiNotification } from "@/lib/hooks/useSheiNotification";
@@ -36,6 +35,10 @@ import {
   UpdateStoreSubscriptionInput,
 } from "@/lib/types/subscription.types";
 import { PAYMENT_DETAILS } from "@/lib/constants/paymentDetails";
+
+import {
+  Empty, FilterBar, HeaderActions, PageBody, SearchBox, Skeleton, Stat, Stats, Tabs,
+} from "@/app/component/ui/panel";
 
 export default function StoreSubscriptionsPage() {
   const router = useRouter();
@@ -358,177 +361,72 @@ export default function StoreSubscriptionsPage() {
     <>
       <style>{`
         @keyframes fadeSlide { from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)} }
-        @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
       `}</style>
 
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-        {/* Page header band */}
-        <div className="bg-white dark:bg-white/2.5 border-b border-slate-200 dark:border-white/7">
-          <div className="max-w-275 mx-auto px-4 sm:px-6 py-6">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-11 h-11 rounded-2xl bg-linear-to-br from-violet-500 to-purple-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
-                  <CreditCard className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                    Store Subscriptions
-                  </h1>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                    Manage plan assignments across all stores
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleApplyDueSwitches}
-                  disabled={applyingSwitches}
-                  title="Apply any queued plan switches whose effective date has arrived — this also runs automatically every hour"
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/6 hover:bg-slate-200 dark:hover:bg-white/10 disabled:opacity-60 text-slate-700 dark:text-slate-300 text-sm font-semibold transition"
-                >
-                  <RefreshCw className={`w-4 h-4 ${applyingSwitches ? "animate-spin" : ""}`} />
-                  {applyingSwitches ? "Applying…" : "Apply Due Switches"}
-                </button>
-                <button
-                  onClick={() => router.push("/dashboard/subscription/invoices")}
-                  className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/6 hover:bg-slate-200 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 text-sm font-semibold transition"
-                >
-                  <FileText className="w-4 h-4" />
-                  Invoices
-                </button>
-                <button
-                  onClick={() => { setEditing(null); setModalOpen(true); }}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-linear-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 text-white text-sm font-bold shadow-md shadow-violet-500/25 transition"
-                >
-                  <Plus className="w-4 h-4" />
-                  Assign Plan
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+      <HeaderActions>
+        <button
+          onClick={handleApplyDueSwitches}
+          disabled={applyingSwitches}
+          title="Apply any queued plan switches whose effective date has arrived — this also runs automatically every hour"
+          className="sh-btn sh-btn-ghost !py-2.5"
+        >
+          <RefreshCw className={`h-4 w-4 ${applyingSwitches ? "animate-spin" : ""}`} />
+          {applyingSwitches ? "Applying…" : "Apply due switches"}
+        </button>
+        <button onClick={() => router.push("/dashboard/subscription/invoices")} className="sh-btn sh-btn-ghost !py-2.5">
+          <FileText className="h-4 w-4" /> Invoices
+        </button>
+        <button onClick={() => { setEditing(null); setModalOpen(true); }} className="sh-btn !px-4 !py-2.5">
+          <Plus className="h-4 w-4" /> Assign plan
+        </button>
+      </HeaderActions>
 
-        <div className="max-w-275 mx-auto px-4 sm:px-6 py-8">
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-            {[
-              {
-                label: "Total",
-                value: subs.length,
-                icon: <Users className="w-4 h-4" />,
-                color: "text-slate-700 dark:text-slate-200",
-                iconBg: "bg-slate-100 dark:bg-white/8 text-slate-500",
-              },
-              {
-                label: "Active",
-                value: totalActive,
-                icon: <CheckCircle2 className="w-4 h-4" />,
-                color: "text-emerald-600 dark:text-emerald-400",
-                iconBg: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-              },
-              {
-                label: "Incomplete",
-                value: totalIncomplete,
-                icon: <AlertCircle className="w-4 h-4" />,
-                color: "text-amber-600 dark:text-amber-400",
-                iconBg: "bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400",
-              },
-              {
-                label: "Canceled",
-                value: totalCanceled,
-                icon: <XCircle className="w-4 h-4" />,
-                color: "text-red-600 dark:text-red-400",
-                iconBg: "bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400",
-              },
-            ].map((s) => (
-              <div
-                key={s.label}
-                className="bg-white dark:bg-white/2.5 border border-slate-200 dark:border-white/7 rounded-2xl px-5 py-4 flex items-center gap-4"
-              >
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${s.iconBg}`}>
-                  {s.icon}
-                </div>
-                <div>
-                  <div className={`text-2xl font-extrabold ${s.color}`}>{s.value}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{s.label}</div>
-                </div>
-              </div>
-            ))}
-          </div>
+      <PageBody>
+          <Stats>
+            <Stat label="Total" value={subs.length} />
+            <Stat color="blue" label="Active" value={totalActive} />
+            <Stat color="amber" label="Incomplete" value={totalIncomplete} />
+            <Stat color="rose" label="Canceled" value={totalCanceled} />
+          </Stats>
 
-          {/* View toggle */}
-          <div className="inline-flex p-1 mb-4 rounded-xl bg-muted border border-border">
-            {([
-              { key: "subscriptions", label: "Subscriptions" },
-              { key: "spend", label: "Spend by store" },
-            ] as const).map((v) => (
-              <button
-                key={v.key}
-                onClick={() => setView(v.key)}
-                className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition ${
-                  view === v.key
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Search + Filter */}
-          <div className="flex gap-3 mb-5">
-            <input
-              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/4 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/40 transition"
-              placeholder="Search by store name, plan, or owner email…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {view === "subscriptions" && <Select
-              value={statusFilter}
-              onChange={(v) => setStatusFilter(v as SubscriptionStatus | "all")}
-              className="w-40"
-              size="large"
-              options={[
-                { value: "all", label: "All Statuses" },
-                ...Object.values(SubscriptionStatus).map((s) => ({
-                  value: s,
-                  label: SUBSCRIPTION_STATUS_LABELS[s],
-                })),
+          <FilterBar>
+            <SearchBox value={search} onChange={setSearch} placeholder="Search store, plan or owner email" />
+            <Tabs
+              value={view}
+              onChange={setView}
+              items={[
+                { key: "subscriptions", label: "Subscriptions" },
+                { key: "spend", label: "Spend by store" },
               ]}
-            />}
-          </div>
+            />
+          </FilterBar>
+
+          {view === "subscriptions" && (
+            <div className="flex">
+              <Tabs
+                value={statusFilter}
+                onChange={setStatusFilter}
+                items={[
+                  { key: "all" as const, label: "All" },
+                  ...Object.values(SubscriptionStatus).map((key) => ({ key, label: SUBSCRIPTION_STATUS_LABELS[key] })),
+                ]}
+              />
+            </div>
+          )}
 
           {!loading && view === "spend" ? (
             searched.length === 0 ? (
-              <div className="text-center py-16 text-sm text-muted-foreground bg-card rounded-3xl border border-dashed border-border">
-                No stores match your search
-              </div>
+              <Empty>No stores match your search</Empty>
             ) : (
               <StoreSpendTable subs={searched} />
             )
           ) : loading ? (
-            <div className="flex flex-col gap-3">
-              {[...Array(4)].map((_, i) => (
-                <div
-                  key={i}
-                  className="h-16 rounded-2xl bg-slate-200 dark:bg-white/4"
-                  style={{ animation: `pulse 1.5s ease infinite`, animationDelay: `${i * 0.1}s` }}
-                />
-              ))}
-            </div>
+            <Skeleton />
           ) : filtered.length === 0 ? (
-            <div className="text-center py-24 bg-white dark:bg-white/2 rounded-3xl border border-dashed border-slate-200 dark:border-white/8">
-              <div className="w-16 h-16 rounded-2xl bg-linear-to-br from-violet-100 to-purple-100 dark:from-violet-500/10 dark:to-purple-500/10 flex items-center justify-center mx-auto mb-4">
-                <Store className="w-8 h-8 text-violet-400" />
-              </div>
-              <div className="text-base font-bold text-slate-500 dark:text-slate-400">
-                {search || statusFilter !== "all" ? "No subscriptions match your filter" : "No store subscriptions yet"}
-              </div>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                {!search && statusFilter === "all" && 'Click "Assign Plan" to get started'}
-              </p>
-            </div>
+            <Empty>
+              <b>{search || statusFilter !== "all" ? "No subscriptions match your filter" : "No store subscriptions yet"}</b>
+              {!search && statusFilter === "all" && <p className="m-0 mt-1 text-sm">Click “Assign plan” to get started</p>}
+            </Empty>
           ) : (
             <div style={{ animation: "fadeSlide 0.2s ease" }}>
               <StoreSubscriptionsTable
@@ -544,8 +442,7 @@ export default function StoreSubscriptionsPage() {
               />
             </div>
           )}
-        </div>
-      </div>
+      </PageBody>
 
       <SubscriptionFormModal
         open={modalOpen}

@@ -4,7 +4,6 @@ import "./globals.css";
 
 // ✅ Patch AntD for React 19 must be first
 import "@ant-design/v5-patch-for-react-19";
-import "antd/dist/reset.css"; // AntD styles
 
 import { Toaster } from "./component/ui/sheiSonner/sonner";
 import { ThemeProvider } from "@/lib/context/ThemeContext"; // ✅ import ThemeProvider

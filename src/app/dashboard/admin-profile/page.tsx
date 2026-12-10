@@ -100,7 +100,7 @@ export default function AdminProfilePage() {
     <div className="min-h-screen bg-background p-4 md:p-6">
       <div className="max-w-3xl mx-auto flex flex-col gap-6">
         <div className={`${cardClass} flex items-center gap-4`}>
-          <div className="w-16 h-16 rounded-full bg-blue-500 text-white text-2xl font-semibold flex items-center justify-center shrink-0">
+          <div className="w-16 h-16 rounded-full bg-violet-600 text-white text-2xl font-semibold flex items-center justify-center shrink-0">
             {initial}
           </div>
           <div className="min-w-0">

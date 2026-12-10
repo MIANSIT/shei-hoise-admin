@@ -82,7 +82,7 @@ export function LoginForm({
           placeholder="Enter your email"
           {...form.register("username")}
           disabled={form.formState.isSubmitting}
-          className="text-foreground"
+          className="h-12 rounded-xl text-base"
         />
         {form.formState.errors.username && (
           <p className="text-sm text-red-500">{errors?.username?.message}</p>
@@ -99,7 +99,7 @@ export function LoginForm({
             placeholder="Enter your password"
             {...form.register("password")}
             disabled={form.formState.isSubmitting}
-            className="text-foreground pr-14"
+            className="h-12 rounded-xl text-base pr-14"
           />
           <div className="absolute inset-y-0 right-2 flex items-center">
             <PasswordToggle
@@ -116,8 +116,8 @@ export function LoginForm({
       {/* Submit Button */}
       <Button
         type="submit"
-        variant="dark"
-        className="w-full mt-2 relative overflow-hidden h-11 text-base disabled:opacity-100 disabled:bg-muted disabled:text-muted-foreground disabled:border disabled:border-border"
+        variant="default"
+        className="w-full mt-2 relative overflow-hidden h-12 rounded-xl text-base font-bold disabled:opacity-100 disabled:bg-muted disabled:text-muted-foreground disabled:border disabled:border-border"
         disabled={!form.formState.isValid || form.formState.isSubmitting}
       >
         {form.formState.isSubmitting ? (

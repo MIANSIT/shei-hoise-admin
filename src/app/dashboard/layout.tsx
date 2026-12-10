@@ -1,19 +1,14 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowLeft, ArrowUp, Menu, Moon, Sun } from "lucide-react";
+import { ConfigProvider, theme as antdTheme, App as AntdApp } from "antd";
 import Sidebar from "@/app/component/sidebar/Sidebar";
-import SidebarProfile from "@/app/component/sidebar/SidebarProfile";
-import Breadcrumb from "@/app/component/common/Breadcrumb";
+import { sideMenu, subPages } from "@/lib/menu";
 import { useTheme } from "@/lib/context/ThemeContext";
-import { Moon, PanelLeft, Sun, ArrowUp } from "lucide-react";
-import {
-  ConfigProvider,
-  theme as antdTheme,
-  App as AntdApp,
-  Drawer,
-} from "antd";
 import { useSupabaseAuth } from "../../lib/hooks/userCheckAuth";
-import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/hooks/useCurrentUser";
 import { USER_TYPES } from "@/lib/types/enums";
 
@@ -22,22 +17,14 @@ interface DashboardLayoutProps {
 }
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const { theme, toggleTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
-  const mainContentRef = useRef<HTMLDivElement>(null);
+  const { theme, toggleTheme } = useTheme();
 
   const { session, loading: authLoading } = useSupabaseAuth();
   const router = useRouter();
+  const pathname = usePathname();
   const { role, loading: userLoading } = useCurrentUser();
-
-  const [isMobile, setIsMobile] = useState(false);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   // Redirect if no session or wrong role
   useEffect(() => {
@@ -53,228 +40,89 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     }
   }, [authLoading, userLoading, session, router, role]);
 
-  // Check if mobile and handle sidebar
   useEffect(() => {
-    if (!mounted) return;
+    const onScroll = () => setShowBackToTop(window.scrollY > 200);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
-    const checkMobile = () => {
-      const mobile = window.innerWidth < 768;
-      setIsMobile(mobile);
-      setIsSidebarOpen(!mobile);
-    };
-
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, [mounted]);
-
-  // Handle scroll to show/hide back to top button
-  useEffect(() => {
-    if (!mounted) return;
-
-    let scrollElement: HTMLElement | null = null;
-
-    const handleScroll = (e: Event) => {
-      const target = e.target as HTMLElement;
-      const scrollTop =
-        target.scrollTop ||
-        window.scrollY ||
-        document.documentElement.scrollTop;
-      setShowBackToTop(scrollTop > 200);
-    };
-
-    const mainContent = mainContentRef.current;
-    if (mainContent && mainContent.scrollHeight > mainContent.clientHeight) {
-      scrollElement = mainContent;
-    }
-
-    if (!scrollElement && mainContent) {
-      let parent = mainContent.parentElement;
-      let level = 0;
-      while (parent && level < 5) {
-        if (parent.scrollHeight > parent.clientHeight) {
-          scrollElement = parent;
-          break;
-        }
-        parent = parent.parentElement;
-        level++;
-      }
-    }
-
-    if (scrollElement) {
-      scrollElement.addEventListener("scroll", handleScroll, { passive: true });
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      handleScroll({ target: scrollElement } as any);
-    } else {
-      window.addEventListener("scroll", handleScroll, { passive: true });
-    }
-
-    return () => {
-      if (scrollElement) {
-        scrollElement.removeEventListener("scroll", handleScroll);
-      } else {
-        window.removeEventListener("scroll", handleScroll);
-      }
-    };
-  }, [mounted]);
-
-  const scrollToTop = () => {
-    if (mainContentRef.current) {
-      const { scrollHeight, clientHeight, scrollTop } = mainContentRef.current;
-      if (scrollHeight > clientHeight && scrollTop > 0) {
-        mainContentRef.current.scrollTo({ top: 0, behavior: "smooth" });
-        return;
-      }
-    }
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleSidebarToggle = () => {
-    if (isMobile) {
-      setMobileDrawerOpen(true);
-    } else {
-      setIsSidebarOpen((prev) => !prev);
-    }
-  };
+  const subPage = subPages.find((p) => pathname.startsWith(p.prefix));
+  const page = subPage ?? sideMenu.find((i) => i.href === pathname) ?? sideMenu[0];
 
   return (
     <ConfigProvider
       theme={{
-        algorithm:
-          theme === "dark"
-            ? antdTheme.darkAlgorithm
-            : antdTheme.defaultAlgorithm,
+        algorithm: theme === "dark" ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
         token: {
-          colorPrimary: "#3b82f6",
-          borderRadius: 8,
-        },
-        components: {
-          Menu: {
-            itemColor: theme === "dark" ? "#d1d5db" : "#374151",
-            itemHoverBg: theme === "dark" ? "#1f2937" : "#f3f4f6",
-            itemHoverColor: theme === "dark" ? "#f9fafb" : "#111827",
-            itemSelectedBg: theme === "dark" ? "#374151" : "#111827",
-            itemSelectedColor: "#ffffff",
-            subMenuItemBg: "transparent",
-            groupTitleColor: theme === "dark" ? "#d1d5db" : "#374151",
-          },
-          Drawer: {
-            colorBgElevated: "var(--sidebar)",
-          },
+          colorPrimary: "#6d5df6",
+          colorLink: "#6d5df6",
+          borderRadius: 10,
+          fontFamily: '"Segoe UI", system-ui, -apple-system, sans-serif',
         },
       }}
     >
-      <AntdApp
-        message={{
-          top: 24,
-          duration: 2,
-          maxCount: 3,
-          rtl: false,
-          prefixCls: "ant-message",
-          getContainer: () => document.body,
-        }}
-      >
-        <div className="min-h-screen flex flex-col">
-          {/* Header */}
-          <header
-            className="flex items-center justify-between p-1 shadow-md sticky top-0 z-50 print:hidden"
-            style={{
-              background: "var(--card)",
-              color: "var(--card-foreground)",
-            }}
-          >
-            <div className="flex items-center gap-2 px-2">
-              <h1 className="text-lg font-bold">Super Admin</h1>
-              <button
-                onClick={handleSidebarToggle}
-                className="p-2 rounded hover:opacity-70 transition-transform duration-300"
-                style={{ background: "var(--muted)" }}
-              >
-                <PanelLeft
-                  className={`w-5 h-5 transition-transform duration-300 ${
-                    isMobile || !isSidebarOpen ? "rotate-0" : "rotate-180"
-                  }`}
-                />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <button
-                onClick={toggleTheme}
-                aria-label={
-                  theme === "light"
-                    ? "Switch to dark mode"
-                    : "Switch to light mode"
-                }
-                className="p-2 rounded-full hover:bg-accent transition"
-              >
-                {theme === "light" ? (
-                  <Moon className="w-5 h-5" />
-                ) : (
-                  <Sun className="w-5 h-5" />
-                )}
-              </button>
-              <SidebarProfile />
-            </div>
-          </header>
-
-          <div className="flex flex-1">
-            {!isMobile && (
-              <div
-                className="sticky top-0 h-screen shadow-md transition-all duration-300 print:hidden"
-                style={{ background: "var(--sidebar)" }}
-              >
-                <Sidebar collapsed={!isSidebarOpen} themeMode={theme} />
-              </div>
-            )}
-
-            <Drawer
-              title="Menu"
-              placement="bottom"
-              open={mobileDrawerOpen}
-              onClose={() => setMobileDrawerOpen(false)}
-              size="large"
-              closable={true}
-              styles={{
-                body: { padding: 0 },
-                header: {
-                  padding: "16px 20px",
-                  borderBottom: "1px solid var(--border)",
-                },
-              }}
-            >
-              <div className="h-full">
-                <Sidebar
-                  collapsed={false}
-                  themeMode={theme}
-                  isMobile={true}
-                  onMobileMenuClick={() => setMobileDrawerOpen(false)}
-                />
-              </div>
-            </Drawer>
-
-            <main className="flex-1 flex flex-col overflow-auto min-h-[calc(100vh-73px)] relative print:overflow-visible print:min-h-0 print:h-auto">
-              <div className="flex justify-between items-center p-2 bg-card text-card-foreground shadow-sm border-b border-border print:hidden">
-                <Breadcrumb />
-              </div>
-
-              <div className="flex-1 overflow-auto print:overflow-visible print:h-auto" ref={mainContentRef}>
-                {children}
-              </div>
-            </main>
-          </div>
-
-          {showBackToTop && (
-            <button
-              onClick={scrollToTop}
-              className="fixed bottom-4 right-2 p-4 rounded-full shadow-2xl hover:shadow-xl transition-all duration-300 hover:scale-110 print:hidden"
-              style={{ background: "#3b82f6", color: "#ffffff", zIndex: 9999 }}
-              aria-label="Back to top"
-            >
-              <ArrowUp className="w-6 h-6" />
-            </button>
+      <AntdApp message={{ top: 24, duration: 2, maxCount: 3 }}>
+        <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] lg:grid-cols-[248px_minmax(0,1fr)] print:block">
+          {menuOpen && (
+            <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMenuOpen(false)} />
           )}
+          <aside
+            className={`fixed inset-y-0 left-0 z-50 w-[min(270px,84vw)] transition-[translate,visibility] duration-200 lg:visible lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:translate-x-0 print:hidden ${
+              menuOpen ? "visible translate-x-0" : "invisible -translate-x-full"
+            }`}
+          >
+            <Sidebar onNavigate={() => setMenuOpen(false)} />
+          </aside>
+
+          <div className="min-w-0">
+            <header className="sticky top-0 z-30 flex flex-wrap items-center gap-3.5 bg-background/90 px-3.5 py-3 backdrop-blur md:px-7 print:hidden">
+              <button
+                type="button"
+                onClick={() => setMenuOpen(true)}
+                aria-label="Open menu"
+                className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-card lg:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              {subPage && (
+                <Link
+                  href={subPage.back}
+                  aria-label="Back"
+                  className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-card !text-foreground"
+                >
+                  <ArrowLeft className="h-5 w-5" />
+                </Link>
+              )}
+              <div className="mr-auto min-w-0">
+                <h1 className="m-0 text-[23px] font-bold leading-tight tracking-tight text-foreground">
+                  {page.title}
+                </h1>
+                <p className="m-0 text-[13px] text-muted-foreground">{page.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
+                className="grid h-10 w-10 place-items-center rounded-xl border border-border bg-card"
+              >
+                {theme === "light" ? <Moon className="h-[18px] w-[18px]" /> : <Sun className="h-[18px] w-[18px]" />}
+              </button>
+              <div id="header-actions" className="flex flex-wrap items-center gap-2 empty:hidden" />
+            </header>
+
+            <main>{children}</main>
+          </div>
         </div>
+
+        {showBackToTop && (
+          <button
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="fixed bottom-4 right-3 z-20 rounded-full bg-violet-600 p-3.5 text-white shadow-2xl transition hover:scale-110 print:hidden"
+            aria-label="Back to top"
+          >
+            <ArrowUp className="h-5 w-5" />
+          </button>
+        )}
       </AntdApp>
     </ConfigProvider>
   );

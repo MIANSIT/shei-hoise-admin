@@ -41,7 +41,7 @@ export function StoreCard({
   return (
     <div className="bg-slate-50 dark:bg-white/[0.03] border border-slate-200 dark:border-white/[0.07] rounded-2xl overflow-hidden transition-colors hover:border-slate-300 dark:hover:border-white/[0.15]">
       {/* Store header row */}
-      <div className="flex items-center gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-center gap-3 px-5 py-4">
         {/* Logo */}
         <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 flex items-center justify-center bg-slate-200 dark:bg-white/[0.08] border border-slate-300 dark:border-white/[0.1] text-slate-500 dark:text-slate-400">
           {store.logo_url ? (

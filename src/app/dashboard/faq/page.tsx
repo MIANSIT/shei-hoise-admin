@@ -1,13 +1,22 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Modal } from "antd";
-import { Plus, Pencil, Trash2, HelpCircle, Eye, EyeOff, AlertTriangle } from "lucide-react";
+import { Modal, Switch } from "antd";
+import { Plus, Pencil, Trash2, Check } from "lucide-react";
 import { useSheiNotification } from "@/lib/hooks/useSheiNotification";
 import { getFaqs } from "@/lib/queries/faq/getFaqs";
 import { createFaq, updateFaq } from "@/lib/queries/faq/saveFaq";
 import { deleteFaq } from "@/lib/queries/faq/deleteFaq";
 import { Faq, FaqInput, hasPlaceholder } from "@/lib/types/faq.types";
+
+import {
+  Empty, FilterBar, HeaderActions, PageBody, Pill, SearchBox, Skeleton, Tabs,
+} from "@/app/component/ui/panel";
+
+type FaqTab = "all" | "published" | "draft" | "review";
+
+const matchesTab = (f: Faq, t: FaqTab) =>
+  t === "all" || (t === "review" ? hasPlaceholder(f) : f.is_published === (t === "published"));
 
 const inputCls =
   "w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.04] text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-500/40 transition";
@@ -31,6 +40,7 @@ export default function FaqPage() {
   const [faqs, setFaqs] = useState<Faq[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
+  const [tab, setTab] = useState<FaqTab>("all");
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Faq | null>(null);
@@ -138,167 +148,95 @@ export default function FaqPage() {
     );
   }, [faqs, search]);
 
-  const published = faqs.filter((f) => f.is_published);
-  const needsReview = faqs.filter(hasPlaceholder).length;
-  const publishedWords = published.reduce(
-    (sum, f) => sum + wordCount(f.question_en) + wordCount(f.answer_en),
-    0,
-  );
+  const visible = filtered.filter((f) => matchesTab(f, tab));
 
   return (
     <>
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-        <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-10">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-8">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
-                <HelpCircle className="w-5 h-5 text-violet-600" />
-                <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-                  FAQ
-                </h1>
-              </div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Questions and answers shown on the public Shei Hoise landing page
-              </p>
-            </div>
-            <button
-              onClick={openCreate}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold shadow transition"
-            >
-              <Plus className="w-4 h-4" />
-              New FAQ
-            </button>
-          </div>
+      <HeaderActions>
+        <button onClick={openCreate} className="sh-btn !px-4 !py-2.5">
+          <Plus className="h-4 w-4" /> Add question
+        </button>
+      </HeaderActions>
 
-          {/* Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mb-6">
-            {[
-              { label: "Total", value: faqs.length, color: "text-slate-700 dark:text-slate-200" },
-              { label: "Published", value: published.length, color: "text-emerald-600 dark:text-emerald-400" },
-              { label: "Needs review", value: needsReview, color: "text-amber-600 dark:text-amber-400" },
-              { label: "Published words (EN)", value: publishedWords, color: "text-blue-600 dark:text-blue-400" },
-            ].map((s) => (
-              <div
-                key={s.label}
-                className="bg-white dark:bg-white/[0.025] border border-slate-200 dark:border-white/[0.07] rounded-2xl px-5 py-4"
-              >
-                <div className={`text-2xl font-extrabold ${s.color}`}>{s.value}</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{s.label}</div>
-              </div>
-            ))}
-          </div>
-
-          {/* Search */}
-          <input
-            className={`${inputCls} mb-5 py-2.5`}
-            placeholder="Search questions and answers…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+      <PageBody>
+        <FilterBar>
+          <SearchBox value={search} onChange={setSearch} placeholder="Search questions and answers" />
+          <Tabs
+            value={tab}
+            onChange={setTab}
+            items={([
+              { key: "all", label: "All" },
+              { key: "published", label: "Published" },
+              { key: "draft", label: "Draft" },
+              { key: "review", label: "Needs review" },
+            ] as const).map((t) => ({ ...t, count: faqs.filter((f) => matchesTab(f, t.key)).length }))}
           />
+        </FilterBar>
 
-          {/* List */}
-          {loading ? (
-            <div className="flex flex-col gap-3">
-              {[...Array(3)].map((_, i) => (
-                <div
-                  key={i}
-                  className="h-28 rounded-2xl bg-slate-200 dark:bg-white/[0.04] border border-slate-200 dark:border-white/[0.06] animate-pulse"
-                />
-              ))}
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="text-center py-20 bg-white dark:bg-white/[0.02] rounded-3xl border border-dashed border-slate-200 dark:border-white/[0.08]">
-              <div className="text-lg font-bold text-slate-500 dark:text-slate-400">
-                {search ? "No FAQs match your search" : "No FAQs yet"}
-              </div>
-              {!search && (
-                <div className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                  Click “New FAQ” to create one
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {filtered.map((faq) => {
-                const review = hasPlaceholder(faq);
-                return (
-                  <div
-                    key={faq.id}
-                    className="bg-white dark:bg-white/[0.025] border border-slate-200 dark:border-white/[0.07] rounded-2xl px-6 py-5 hover:border-slate-300 dark:hover:border-white/[0.14] transition"
-                  >
-                    <div className="flex items-start gap-4">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap mb-1">
-                          <span className="text-xs text-slate-500 dark:text-slate-400 font-mono bg-slate-100 dark:bg-white/[0.06] px-2 py-0.5 rounded">
-                            #{faq.sort_order}
-                          </span>
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              faq.is_published
-                                ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                                : "bg-slate-100 dark:bg-white/[0.06] text-slate-500 dark:text-slate-400"
-                            }`}
-                          >
-                            {faq.is_published ? "Published" : "Draft"}
-                          </span>
-                          {review && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400">
-                              <AlertTriangle className="w-3 h-3" />
-                              Placeholder to fill
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-base font-bold text-slate-900 dark:text-slate-100">
-                          {faq.question_en}
-                        </div>
-                        {faq.question_bn && (
-                          <div className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
-                            {faq.question_bn}
-                          </div>
-                        )}
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">
-                          {faq.answer_en}
-                        </p>
+        {loading ? (
+          <Skeleton rows={3} />
+        ) : visible.length === 0 ? (
+          <Empty>
+            <b>{search || tab !== "all" ? "No FAQs match your filter" : "No FAQs yet"}</b>
+            {!search && tab === "all" && <p className="m-0 mt-1 text-sm">Click “Add question” to create one</p>}
+          </Empty>
+        ) : (
+          <div className="sh-card overflow-x-auto p-4">
+            <table className="sh-table">
+              <thead>
+                <tr>
+                  <th>#</th><th>Question</th><th>English</th><th>বাংলা</th><th>Status</th><th>Published</th><th />
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((faq) => (
+                  <tr key={faq.id}>
+                    <td data-label="Order" className="text-muted-foreground">{faq.sort_order}</td>
+                    <td data-label="Question">
+                      <div className="max-w-md">
+                        <b className="block">{faq.question_en}</b>
+                        <small className="line-clamp-1 text-muted-foreground">{faq.answer_en}</small>
                       </div>
-
-                      <div className="flex flex-col items-end gap-2 shrink-0">
-                        <button
-                          title={faq.is_published ? "Unpublish" : "Publish"}
-                          onClick={() => handleTogglePublished(faq)}
-                          className={`p-1.5 rounded-lg transition ${
-                            faq.is_published
-                              ? "text-emerald-600 bg-emerald-50 dark:bg-emerald-500/10"
-                              : "text-slate-400 hover:text-emerald-600"
-                          }`}
-                        >
-                          {faq.is_published ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    </td>
+                    {([
+                      ["English", faq.question_en && faq.answer_en],
+                      ["বাংলা", faq.question_bn && faq.answer_bn],
+                    ] as const).map(([lang, done]) => (
+                      <td key={lang} data-label={lang}>
+                        {done ? <Check className="h-4 w-4 text-emerald-600" aria-label="Filled" /> : <Pill color="rose">Missing</Pill>}
+                      </td>
+                    ))}
+                    <td data-label="Status">
+                      {hasPlaceholder(faq) ? (
+                        <Pill color="amber">Needs review</Pill>
+                      ) : (
+                        <Pill color={faq.is_published ? "green" : "violet"}>{faq.is_published ? "Published" : "Draft"}</Pill>
+                      )}
+                    </td>
+                    <td data-label="Published">
+                      <Switch
+                        aria-label={`Publish ${faq.question_en}`}
+                        checked={faq.is_published}
+                        onChange={() => handleTogglePublished(faq)}
+                      />
+                    </td>
+                    <td data-label="">
+                      <div className="flex justify-end gap-1.5">
+                        <button onClick={() => openEdit(faq)} className="sh-btn sh-btn-ghost">
+                          <Pencil className="h-3 w-3" /> Edit
                         </button>
-                        <div className="flex gap-1.5">
-                          <button
-                            onClick={() => openEdit(faq)}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] hover:bg-violet-50 dark:hover:bg-violet-500/10 text-slate-600 dark:text-slate-300 hover:text-violet-700 dark:hover:text-violet-400 text-xs font-medium transition"
-                          >
-                            <Pencil className="w-3 h-3" />
-                            Edit
-                          </button>
-                          <button
-                            onClick={() => setDeleteConfirm(faq.id)}
-                            className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] hover:bg-red-50 dark:hover:bg-red-500/10 text-slate-600 dark:text-slate-300 hover:text-red-700 dark:hover:text-red-400 text-xs font-medium transition"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                            Delete
-                          </button>
-                        </div>
+                        <button onClick={() => setDeleteConfirm(faq.id)} aria-label="Delete" title="Delete" className="sh-btn sh-btn-danger">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </PageBody>
 
       {/* Create / Edit Modal */}
       <Modal
