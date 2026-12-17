@@ -32,6 +32,7 @@ export const PRESET_FEATURES = [
   { key: "staff_accounts", label: "Staff Accounts" },
   { key: "multi_branch", label: "Multiple Branches" },
   { key: "brands", label: "Brands" },
+  { key: "online_payment", label: "Online Payments" },
 ];
 
 export const PRESET_LIMITS = [
