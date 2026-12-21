@@ -16,7 +16,10 @@ import {
 import { deleteStoreSubscription } from "@/lib/queries/subscription/storeSubscriptions/deleteStoreSubscription";
 import { createInvoice } from "@/lib/queries/subscription/invoices/createInvoice";
 import { updateInvoice } from "@/lib/queries/subscription/invoices/updateInvoice";
-import { addBillingCycle, calcCycleAmount, monthsBetween } from "@/lib/utils/billingCycle";
+import { addBillingCycle, monthsBetween } from "@/lib/utils/billingCycle";
+import {
+  AgreedPrice, getAgreedPrice, isCustomPriced, missingPriceMessage, storeCycleAmount, withAgreedPrice,
+} from "@/lib/utils/customPricing";
 import { withPayLaterInvoice } from "@/lib/utils/payLater";
 import { withoutPendingPlanSwitch } from "@/lib/utils/planSwitch";
 import { promoteDuePlanSwitches } from "@/lib/queries/subscription/storeSubscriptions/promoteDuePlanSwitches";
@@ -91,7 +94,8 @@ export default function StoreSubscriptionsPage() {
         const periodEnd = sub.current_period_end || sub.expires_at || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
         const customMonths =
           cycle === BillingCycle.CUSTOM ? monthsBetween(new Date(periodStart), new Date(periodEnd)) : undefined;
-        const amount = calcCycleAmount(plan, cycle, customMonths);
+        // The form doesn't submit without a price, so null can't reach the invoice.
+        const amount = storeCycleAmount(plan, getAgreedPrice(input.metadata), cycle, customMonths) ?? 0;
         const dueDate = new Date(Date.now() + PAYMENT_DETAILS.invoiceDueDays * 24 * 60 * 60 * 1000).toISOString();
         await createInvoice({
           subscription_id: sub.id, store_id: sub.store_id, user_id: sub.user_id,
@@ -252,11 +256,13 @@ export default function StoreSubscriptionsPage() {
     billing_cycle,
     period_start,
     period_end,
+    agreed_price,
   }: {
     plan_id: string;
     billing_cycle: BillingCycle;
     period_start: string;
     period_end: string;
+    agreed_price: AgreedPrice;
   }) => {
     if (!renewTarget) return;
     const plan = plans.find((p) => p.id === plan_id);
@@ -268,7 +274,21 @@ export default function StoreSubscriptionsPage() {
       billing_cycle === BillingCycle.CUSTOM
         ? monthsBetween(new Date(period_start), new Date(period_end))
         : undefined;
-    const amount = calcCycleAmount(plan, billing_cycle, customMonths);
+    const amount = storeCycleAmount(plan, agreed_price, billing_cycle, customMonths);
+    if (amount === null) {
+      notifyError(missingPriceMessage(billing_cycle));
+      return;
+    }
+    // Remember the price first: if this fails, no invoice goes out with a price we'd forget.
+    if (isCustomPriced(plan)) {
+      const priceRes = await updateStoreSubscription(renewTarget.id, {
+        metadata: withAgreedPrice(renewTarget.metadata, agreed_price),
+      });
+      if (!priceRes.success) {
+        notifyError("Failed to save the agreed price");
+        return;
+      }
+    }
     const dueDate = new Date(Date.now() + PAYMENT_DETAILS.invoiceDueDays * 24 * 60 * 60 * 1000);
 
     const res = await createInvoice({
@@ -328,6 +348,9 @@ export default function StoreSubscriptionsPage() {
               current_period_end: end.toISOString(),
               expires_at: end.toISOString(),
               canceled_at: null,
+              // The main app checks this date before the period end, so an old trial
+              // date would lock a store that has paid.
+              trial_ends_at: null,
               cancels_at_period_end: false,
               metadata: withPayLaterInvoice(withoutPendingPlanSwitch(sub.metadata), inv.id),
             })

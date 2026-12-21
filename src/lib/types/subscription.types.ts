@@ -10,7 +10,7 @@ export enum SubscriptionStatus {
 
 export enum BillingCycle {
   MONTHLY = "monthly",
-  HALF_YEARLY = "half-yearly",
+  HALF_YEARLY = "half_yearly",
   YEARLY = "yearly",
   CUSTOM = "custom",
 }
@@ -133,6 +133,7 @@ export interface StoreSubscription {
     price_monthly: number;
     price_half_yearly?: number | null;
     price_yearly: number;
+    features?: Record<string, unknown> | null;
   } | null;
   // Newest first. Every renewal creates one invoice, so this is the billing history.
   subscription_invoices?: {

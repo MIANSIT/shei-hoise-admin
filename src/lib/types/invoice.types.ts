@@ -82,6 +82,8 @@ export interface SubscriptionInvoice {
   } | null;
   store_subscriptions?: {
     plan_id: string;
+    status: string;
+    trial_ends_at?: string | null;
     current_period_start?: string | null;
     current_period_end: string | null;
     metadata: Record<string, unknown>;

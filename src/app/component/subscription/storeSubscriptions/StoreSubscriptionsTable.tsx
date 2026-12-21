@@ -26,7 +26,8 @@ import {
   INVOICE_STATUS_LABELS,
   InvoiceStatus,
 } from "@/lib/types/invoice.types";
-import { calcCycleAmount, monthsBetween } from "@/lib/utils/billingCycle";
+import { monthsBetween } from "@/lib/utils/billingCycle";
+import { getAgreedPrice, isCustomPriced, storeCycleAmount } from "@/lib/utils/customPricing";
 import { getPendingPlanSwitch } from "@/lib/utils/planSwitch";
 import {
   buildRenewalReminder,
@@ -377,9 +378,11 @@ export function StoreSubscriptionsTable({
                     new Date(sub.current_period_end),
                   )
                 : undefined;
+            const customPriced = isCustomPriced(plan);
+            const agreedPrice = getAgreedPrice(sub.metadata);
             // What the current period *should* cost from the plan's price list...
             const expectedAmount = plan
-              ? calcCycleAmount(plan as SubscriptionPlan, sub.billing_cycle, customMonths)
+              ? storeCycleAmount(plan, agreedPrice, sub.billing_cycle, customMonths)
               : null;
             // ...versus what was actually billed. The invoice that covers the
             // *current* period is the newest paid one (or the only live one for
@@ -395,7 +398,10 @@ export function StoreSubscriptionsTable({
             const billedAmount = coveringInvoice ? Number(coveringInvoice.amount) || 0 : null;
             const amount =
               billedAmount ?? (liveInvoices[0] ? Number(liveInvoices[0].amount) || 0 : expectedAmount);
+            // An agreed price can be renegotiated for the next period, so a
+            // different bill for the current one isn't a mistake.
             const mismatch =
+              !customPriced &&
               billedAmount !== null &&
               expectedAmount !== null &&
               billedAmount !== expectedAmount;
@@ -416,7 +422,7 @@ export function StoreSubscriptionsTable({
             // Renewal price = the plan they're already on, for their billing
             // cycle - not the last paid or invoiced amount.
             const planPrice = plan
-              ? calcCycleAmount(plan as SubscriptionPlan, sub.billing_cycle)
+              ? storeCycleAmount(plan, agreedPrice, sub.billing_cycle)
               : 0;
             // Other fixed durations of the same plan, offered as a switch option.
             const otherCycles = plan
@@ -424,7 +430,7 @@ export function StoreSubscriptionsTable({
                   .filter((c) => c !== sub.billing_cycle)
                   .map((c) => ({
                     label: BILLING_CYCLE_LABELS[c],
-                    amount: calcCycleAmount(plan as SubscriptionPlan, c),
+                    amount: storeCycleAmount(plan, agreedPrice, c) ?? 0,
                   }))
                   .filter((c) => c.amount > 0)
               : [];
@@ -433,7 +439,7 @@ export function StoreSubscriptionsTable({
             const isTrialPlan =
               sub.status === SubscriptionStatus.TRIALING ||
               !!fullPlan?.is_default_trial_plan ||
-              (!!plan && plan.price_monthly === 0);
+              (!!plan && plan.price_monthly === 0 && !customPriced);
             const sendReminder = () => {
               if (!waNumber || !periodEnd) return;
               const message = buildRenewalReminder({
@@ -637,6 +643,19 @@ export function StoreSubscriptionsTable({
                         <Detail label="Trial ends" value={formatDate(sub.trial_ends_at)} />
                         <Detail label="Canceled at" value={formatDate(sub.canceled_at)} />
                         <Detail label="Plan slug" value={plan?.slug ?? "—"} />
+                        {customPriced && (
+                          <Detail
+                            label="Agreed price"
+                            value={
+                              [
+                                agreedPrice.monthly !== null && `${money(agreedPrice.monthly)} / month`,
+                                agreedPrice.yearly !== null && `${money(agreedPrice.yearly)} / year`,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ") || "Not set"
+                            }
+                          />
+                        )}
                         <Detail label="Payment provider" value={sub.payment_provider ?? "—"} />
                         <div>
                           <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1">

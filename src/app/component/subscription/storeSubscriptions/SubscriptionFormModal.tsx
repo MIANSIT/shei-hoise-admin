@@ -14,7 +14,18 @@ import {
   CreateStoreSubscriptionInput,
   UpdateStoreSubscriptionInput,
 } from "@/lib/types/subscription.types";
-import { calcCycleAmount, cycleMonths, monthsBetween } from "@/lib/utils/billingCycle";
+import { cycleMonths, monthsBetween } from "@/lib/utils/billingCycle";
+import {
+  AgreedPrice,
+  NO_AGREED_PRICE,
+  getAgreedPrice,
+  isCustomPriced,
+  missingPriceMessage,
+  planOptionLabel,
+  storeCycleAmount,
+  withAgreedPrice,
+} from "@/lib/utils/customPricing";
+import { AgreedPriceFields } from "./AgreedPriceFields";
 
 interface SubscriptionFormModalProps {
   open: boolean;
@@ -60,6 +71,7 @@ export function SubscriptionFormModal({
   const [status, setStatus] = useState<SubscriptionStatus>(SubscriptionStatus.INCOMPLETE);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(BillingCycle.MONTHLY);
   const [customMonths, setCustomMonths] = useState(2);
+  const [agreedPrice, setAgreedPrice] = useState<AgreedPrice>(NO_AGREED_PRICE);
   const [startedAt, setStartedAt] = useState(toDateInput(new Date().toISOString()));
   const [expiresAt, setExpiresAt] = useState("");
   const [trialEndsAt, setTrialEndsAt] = useState("");
@@ -71,11 +83,15 @@ export function SubscriptionFormModal({
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const selectedPlan = plans.find((p) => p.id === planId) ?? null;
-  const planAmount = selectedPlan ? calcCycleAmount(selectedPlan, billingCycle, customMonths) : null;
+  const customPriced = isCustomPriced(selectedPlan);
+  const planAmount = selectedPlan
+    ? storeCycleAmount(selectedPlan, agreedPrice, billingCycle, customMonths)
+    : null;
 
   useEffect(() => {
     setValidationError(null);
     setShowAdvanced(false);
+    setAgreedPrice(getAgreedPrice(subscription?.metadata));
     if (subscription) {
       setPlanId(subscription.plan_id);
       setStatus(subscription.status);
@@ -116,6 +132,8 @@ export function SubscriptionFormModal({
     setValidationError(null);
     if (!isEdit && !storeId) { setValidationError("Please select a store."); return; }
     if (!planId) { setValidationError("Please select a plan."); return; }
+    // Assigning bills the store straight away, so the price must be known. Editing doesn't.
+    if (!isEdit && planAmount === null) { setValidationError(missingPriceMessage(billingCycle)); return; }
     setSaving(true);
     try {
       if (isEdit && subscription) {
@@ -130,6 +148,7 @@ export function SubscriptionFormModal({
           current_period_end: fromDateInput(periodEnd),
           cancels_at_period_end: cancelsAtPeriodEnd,
           payment_provider: paymentProvider || null,
+          ...(customPriced ? { metadata: withAgreedPrice(subscription.metadata, agreedPrice) } : {}),
         });
       } else {
         const selectedStore = stores.find((s) => s.id === storeId);
@@ -147,6 +166,7 @@ export function SubscriptionFormModal({
           current_period_start: fromDateInput(periodStart) ?? undefined,
           current_period_end: fromDateInput(periodEnd),
           payment_provider: paymentProvider || null,
+          ...(customPriced ? { metadata: withAgreedPrice(null, agreedPrice) } : {}),
         });
       }
     } finally {
@@ -234,7 +254,7 @@ export function SubscriptionFormModal({
             size="large"
             options={plans.map((p) => ({
               value: p.id,
-              label: `${p.name} — ৳${p.price_monthly.toLocaleString()}/mo`,
+              label: planOptionLabel(p),
             }))}
           />
 
@@ -265,6 +285,13 @@ export function SubscriptionFormModal({
             </div>
           )}
         </div>
+
+        {customPriced && (
+          <AgreedPriceFields
+            value={agreedPrice}
+            onChange={(v) => { setAgreedPrice(v); setValidationError(null); }}
+          />
+        )}
 
         {/* Billing Cycle pills */}
         <div>

@@ -1,4 +1,5 @@
 import { SubscriptionPlan } from "@/lib/types/subscription.types";
+import { includedFeatureKeys } from "@/lib/utils/customPricing";
 
 // The set of plans worth showing a prospective store owner — active and
 // publicly offered. Private/trial/inactive plans (e.g. a default trial plan
@@ -13,11 +14,7 @@ export function getComparablePlans(plans: SubscriptionPlan[]): SubscriptionPlan[
 // first-seen order — so the comparison table only ever shows rows that are
 // actually configured, and picks up new keys automatically.
 export function getComparisonFeatureKeys(plans: SubscriptionPlan[]): string[] {
-  return Array.from(
-    new Set(
-      plans.flatMap((p) => Object.entries(p.features).filter(([, v]) => !!v).map(([k]) => k))
-    )
-  );
+  return Array.from(new Set(plans.flatMap(includedFeatureKeys)));
 }
 
 // Every limit key defined on at least one of the given plans.
