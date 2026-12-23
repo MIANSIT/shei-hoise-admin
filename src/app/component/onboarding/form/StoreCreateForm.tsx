@@ -21,9 +21,17 @@ import StoreInformation from "@/app/component/onboarding/createStore/StoreInform
 import FinalizeAccount from "@/app/component/onboarding/createStore/FinalizeAccount";
 import StoreSettings from "@/app/component/onboarding/createStore/StoreSettings";
 import TermsPrivacy from "@/app/component/onboarding/createStore/TermsPrivacy";
+import PlanAssignment, {
+  NO_PLAN,
+  PlanAssignmentValue,
+} from "@/app/component/onboarding/createStore/PlanAssignment";
 
 interface StoreCreateFormProps {
-  onSubmit: (data: CreateUserType, resetForm: () => void) => Promise<void>;
+  onSubmit: (
+    data: CreateUserType,
+    resetForm: () => void,
+    assignment: PlanAssignmentValue,
+  ) => Promise<void>;
   loading?: boolean;
 }
 
@@ -32,6 +40,7 @@ export default function StoreCreateForm({
   loading = false,
 }: StoreCreateFormProps) {
   const [isFinalStepValid, setIsFinalStepValid] = useState(false);
+  const [assignment, setAssignment] = useState<PlanAssignmentValue>(NO_PLAN);
   const notify = useSheiNotification();
 
   const form = useForm<CreateUserType>({
@@ -137,11 +146,14 @@ export default function StoreCreateForm({
     {
       title: "Finalize Account",
       content: (
-        <FinalizeAccount
+        <>
+          <PlanAssignment value={assignment} onChange={setAssignment} />
+          <FinalizeAccount
           control={control}
           formState={form}
           onValidationChange={setIsFinalStepValid}
-        />
+          />
+        </>
       ),
       fields: ["email", "password"] as Path<CreateUserType>[],
     },
@@ -186,7 +198,7 @@ export default function StoreCreateForm({
       notify.error("Please complete password confirmation and accept terms");
       return;
     }
-    onSubmit(data, reset);
+    onSubmit(data, () => { reset(); setAssignment(NO_PLAN); }, assignment);
   };
 
   return (

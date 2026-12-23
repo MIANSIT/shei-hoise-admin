@@ -360,3 +360,12 @@
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Links styled as buttons: antd's `a` reset (transparent background, blue
+   text) must not win over the button look. Unlayered, so it always applies. */
+a.sh-btn { background: #6d5df6; color: #fff; text-decoration: none; }
+a.sh-btn:hover { color: #fff; }
+a.sh-btn.sh-btn-ok { background: #16803c; }
+a.sh-btn.sh-btn-ghost { background: var(--card); color: var(--color-violet-700); }
+a.sh-btn.sh-btn-ghost:hover { color: var(--color-violet-700); }
+.dark a.sh-btn.sh-btn-ghost, .dark a.sh-btn.sh-btn-ghost:hover { color: var(--color-violet-300); }
