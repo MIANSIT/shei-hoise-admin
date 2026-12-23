@@ -18,6 +18,16 @@ interface DashboardLayoutProps {
 
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    setCollapsed(localStorage.getItem("sidebar-collapsed") === "1");
+  }, []);
+  const toggleCollapsed = () => {
+    setCollapsed((c) => {
+      localStorage.setItem("sidebar-collapsed", c ? "0" : "1");
+      return !c;
+    });
+  };
   const [showBackToTop, setShowBackToTop] = useState(false);
   const { theme, toggleTheme } = useTheme();
 
@@ -62,7 +72,11 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       }}
     >
       <AntdApp message={{ top: 24, duration: 2, maxCount: 3 }}>
-        <div className="grid min-h-screen grid-cols-[minmax(0,1fr)] lg:grid-cols-[248px_minmax(0,1fr)] print:block">
+        <div
+          className={`grid min-h-screen grid-cols-[minmax(0,1fr)] transition-[grid-template-columns] duration-200 print:block ${
+            collapsed ? "lg:grid-cols-[80px_minmax(0,1fr)]" : "lg:grid-cols-[256px_minmax(0,1fr)]"
+          }`}
+        >
           {menuOpen && (
             <div className="fixed inset-0 z-40 bg-black/50 lg:hidden" onClick={() => setMenuOpen(false)} />
           )}
@@ -71,7 +85,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               menuOpen ? "visible translate-x-0" : "invisible -translate-x-full"
             }`}
           >
-            <Sidebar onNavigate={() => setMenuOpen(false)} />
+            <Sidebar onNavigate={() => setMenuOpen(false)} collapsed={collapsed} onToggleCollapse={toggleCollapsed} />
           </aside>
 
           <div className="min-w-0">

@@ -2,7 +2,10 @@
 
 import { BrandLogoTile } from "@/app/component/common/BrandLogo";
 import { useEffect, useState } from "react";
-import { Printer, CheckCircle2, Loader2 } from "lucide-react";
+import {
+  Printer, CheckCircle2, Loader2, ShoppingBag, ShoppingCart, ShieldCheck, Megaphone, PackageCheck,
+  ScanBarcode, Boxes, BarChart3, Settings, Sparkles, ChevronDown, type LucideIcon,
+} from "lucide-react";
 import { getSubscriptionPlans } from "@/lib/queries/subscription/plans/getPlans";
 import { SubscriptionPlan } from "@/lib/types/subscription.types";
 import { PAYMENT_DETAILS } from "@/lib/constants/paymentDetails";
@@ -103,24 +106,56 @@ const DASHBOARD_GROUPS: { title: string; items: string[]; note?: string }[] = [
   },
 ];
 
+const GROUP_ICONS: Record<string, LucideIcon> = {
+  Shopping: ShoppingBag,
+  "Cart & checkout": ShoppingCart,
+  "Accounts & trust": ShieldCheck,
+  "Marketing reach": Megaphone,
+  "Orders & fulfilment": PackageCheck,
+  "Point of sale": ScanBarcode,
+  "Products & inventory": Boxes,
+  "Finance & reporting": BarChart3,
+  "Store setup & branding": Settings,
+};
+
 function GroupCard({ title, items, note }: { title: string; items: string[]; note?: string }) {
+  const Icon = GROUP_ICONS[title] ?? Sparkles;
   return (
-    <div className="bg-white dark:bg-white/[0.025] border border-slate-200 dark:border-white/[0.07] rounded-2xl px-5 py-4 print:break-inside-avoid print:border-slate-300">
-      <div className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-3">{title}</div>
-      <ul className="flex flex-col gap-2">
+    <div className="sh-card p-5 print:break-inside-avoid print:shadow-none">
+      <div className="mb-4 flex items-center gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
+          <Icon className="h-[18px] w-[18px]" />
+        </span>
+        <div className="text-sm font-bold text-foreground">{title}</div>
+      </div>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {items.map((item) => (
-          <li key={item} className="flex items-start gap-2 text-[13px] text-slate-600 dark:text-slate-300">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
+          <li key={item} className="flex items-start gap-2 text-[13px] text-muted-foreground">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
             {item}
           </li>
         ))}
         {note && (
           <li className="flex items-start gap-2 text-[13px] text-amber-600 dark:text-amber-400">
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+            <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {note}
           </li>
         )}
       </ul>
+    </div>
+  );
+}
+
+function SectionHead({ n, title, subtitle }: { n: string; title: string; subtitle: string }) {
+  return (
+    <div className="mb-5 flex items-start gap-3.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-violet-600 text-sm font-extrabold text-white">
+        {n}
+      </span>
+      <div>
+        <h2 className="m-0 text-xl font-extrabold tracking-tight text-foreground">{title}</h2>
+        <p className="m-0 mt-0.5 text-sm text-muted-foreground">{subtitle}</p>
+      </div>
     </div>
   );
 }
@@ -134,6 +169,7 @@ export default function PlanOverviewPage() {
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const pd = PAYMENT_DETAILS;
+  const [showTable, setShowTable] = useState(true);
 
   useEffect(() => {
     (async () => {
@@ -151,42 +187,35 @@ export default function PlanOverviewPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300 print:bg-white">
-      <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-10 print:px-0 print:py-0 print:max-w-none">
-        {/* Header — one banner for both screen and print, so what you see is what prints */}
-        <div className="rounded-2xl print:rounded-none bg-gradient-to-br from-[#0E2438] via-[#13304A] to-[#1E4A74] px-7 py-7 sm:px-8 sm:py-8 mb-8 print:mb-6 flex items-start justify-between gap-4">
-          <div className="flex items-center gap-5 min-w-0">
+      <div className="max-w-[1100px] mx-auto px-4 sm:px-6 py-10 print:px-0 print:py-0 print:max-w-none">
+        {/* Hero — one banner for both screen and print, so what you see is what prints */}
+        <div className="mb-10 flex items-start justify-between gap-4 rounded-3xl bg-[radial-gradient(circle_at_90%_0,#ec4899aa,transparent_40%),linear-gradient(120deg,#2a2168,#6d5df6)] p-7 text-white print:mb-6 print:rounded-none sm:p-9">
+          <div className="flex min-w-0 items-center gap-5">
             <BrandLogoTile height={72} />
             <div className="min-w-0">
-              <div className="text-[10px] font-extrabold text-slate-300 uppercase tracking-[0.2em] mb-2">
-                Merchant Plan Overview
+              <div className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/70">
+                Merchant plan overview
               </div>
-              <h1 className="text-2xl font-extrabold text-white tracking-tight">{pd.company.name}</h1>
-              <p className="text-sm text-slate-200 mt-1.5 max-w-sm">
+              <h1 className="m-0 text-3xl font-extrabold tracking-tight text-white">{pd.company.name}</h1>
+              <p className="m-0 mt-2 max-w-md text-sm text-white/80">
                 What a store owner gets on Shei Hoise — always current, share or print this page directly.
               </p>
+              {trialDays > 0 && (
+                <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1.5 text-[13px] font-semibold">
+                  <CheckCircle2 className="h-4 w-4" />
+                  Every new store starts free · {trialDays} days full access
+                </span>
+              )}
             </div>
           </div>
           <button
             onClick={() => window.print()}
-            className="print:hidden shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur text-white text-sm font-semibold border border-white/20 transition"
+            className="flex shrink-0 items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/25 print:hidden"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="h-4 w-4" />
             Print / Save as PDF
           </button>
         </div>
-
-        {/* Trial banner — overlaps the header bottom edge */}
-        {trialDays > 0 && (
-          <div className="relative -mt-4 mb-8 print:-mt-3 print:mb-6 bg-white dark:bg-slate-900 border border-violet-100 dark:border-violet-500/20 rounded-2xl shadow-lg shadow-violet-500/10 print:shadow-none print:border-slate-300 px-6 py-4 flex items-center gap-3.5">
-            <div className="w-9 h-9 rounded-full bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-            <p className="text-sm text-slate-700 dark:text-slate-300">
-              <span className="font-bold text-slate-900 dark:text-slate-100">Every new store starts free.</span>{" "}
-              Get full access for {trialDays} days — no plan required upfront. Pick one below whenever you&apos;re ready.
-            </p>
-          </div>
-        )}
 
         {loading ? (
           <div className="flex items-center justify-center py-24">
@@ -195,11 +224,7 @@ export default function PlanOverviewPage() {
         ) : (
           <>
             <section className="mb-10 print:break-inside-avoid">
-              <div className="text-sm font-bold text-violet-600 uppercase tracking-wider mb-1">01 · The Storefront</div>
-              <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 mb-1">What your customers see</h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                A branded shopping site at your own store address.
-              </p>
+              <SectionHead n="1" title="What your customers see" subtitle="A branded shopping site at your own store address." />
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 print:grid-cols-2">
                 {STOREFRONT_GROUPS.map((g) => (
                   <GroupCard key={g.title} {...g} />
@@ -208,11 +233,7 @@ export default function PlanOverviewPage() {
             </section>
 
             <section className="mb-10">
-              <div className="text-sm font-bold text-violet-600 uppercase tracking-wider mb-1">02 · The Admin Dashboard</div>
-              <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 mb-1">What you run the business from</h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                One login — front counter to back office, tied to your store.
-              </p>
+              <SectionHead n="2" title="What you run the business from" subtitle="One login — front counter to back office, tied to your store." />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 print:grid-cols-2">
                 {DASHBOARD_GROUPS.map((g) => (
                   <GroupCard key={g.title} {...g} />
@@ -224,18 +245,74 @@ export default function PlanOverviewPage() {
             </section>
 
             <section className="print:break-inside-avoid">
-              <div className="text-sm font-bold text-violet-600 uppercase tracking-wider mb-1">03 · Plans</div>
-              <h2 className="text-xl font-extrabold text-slate-900 dark:text-slate-100 mb-1">Which plan gets you what</h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-                Live from Subscription → Plans — reflects whatever is Active + Public right now.
-              </p>
+              <SectionHead n="3" title="Which plan gets you what" subtitle="Live from Plans — reflects whatever is Active and Public right now." />
 
               {comparable.length === 0 ? (
                 <div className="text-center py-16 bg-white dark:bg-white/[0.02] rounded-2xl border border-dashed border-slate-200 dark:border-white/[0.08] text-sm text-slate-500 dark:text-slate-400">
                   No active, public plans to compare yet.
                 </div>
               ) : (
-                <div className="overflow-x-auto bg-white dark:bg-white/[0.025] border border-slate-200 dark:border-white/[0.07] rounded-2xl">
+                <>
+                <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
+                  {comparable.map((p) => {
+                    const custom = isCustomPriced(p);
+                    const top = ["max_products", "max_orders_per_month", "max_staff"].filter((k) => p.limits[k] !== undefined);
+                    return (
+                      <div
+                        key={p.id}
+                        className={`sh-card flex flex-col p-5 print:break-inside-avoid ${p.is_featured ? "border-violet-400 bg-gradient-to-b from-violet-50 to-card dark:from-violet-500/10" : ""}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-base font-bold text-foreground">{p.name}</div>
+                          {p.is_featured && (
+                            <span className="rounded-full bg-violet-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                              Most popular
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-3 text-3xl font-extrabold leading-none tracking-tight text-foreground">
+                          {custom ? "Custom" : p.price_monthly === 0 ? "Free" : formatMoney(p.price_monthly, p.currency)}
+                          {!custom && p.price_monthly > 0 && (
+                            <span className="text-sm font-normal text-muted-foreground"> /month</span>
+                          )}
+                        </div>
+                        <div className="mt-1.5 text-xs text-muted-foreground">
+                          {custom
+                            ? "Price agreed for your business"
+                            : p.price_monthly === 0
+                              ? "No cost"
+                              : `${formatMoney(p.price_yearly, p.currency)} billed yearly`}
+                        </div>
+                        <ul className="m-0 mt-4 flex list-none flex-col gap-1.5 p-0 text-[13px]">
+                          {top.map((k) => (
+                            <li key={k} className="flex justify-between gap-2">
+                              <span className="text-muted-foreground">{limitLabel(k)}</span>
+                              <b className="text-foreground">
+                                {Number(p.limits[k]) === -1 ? "Unlimited" : Number(p.limits[k]).toLocaleString()}
+                              </b>
+                            </li>
+                          ))}
+                          {p.trial_days > 0 && (
+                            <li className="flex justify-between gap-2">
+                              <span className="text-muted-foreground">Free trial</span>
+                              <b className="text-foreground">{p.trial_days} days</b>
+                            </li>
+                          )}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowTable(!showTable)}
+                  className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-violet-700 hover:underline dark:text-violet-300 print:hidden"
+                >
+                  {showTable ? "Hide full comparison" : "Show full comparison"}
+                  <ChevronDown className={`h-4 w-4 transition-transform ${showTable ? "rotate-180" : ""}`} />
+                </button>
+                <div className={`sh-card overflow-x-auto ${showTable ? "" : "hidden print:block"}`}>
                   <table className="w-full text-sm min-w-[560px]">
                     <thead style={{ display: "table-header-group" }}>
                       <tr className="border-b border-slate-200 dark:border-white/[0.07]">
@@ -369,6 +446,7 @@ export default function PlanOverviewPage() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
 
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-4">

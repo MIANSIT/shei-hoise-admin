@@ -143,7 +143,7 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
         onClick={downloadPDF}
         disabled={generating}
         title="Download a shareable pricing PDF for this plan"
-        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-white/[0.06] hover:bg-violet-50 dark:hover:bg-violet-500/10 disabled:opacity-60 text-slate-600 dark:text-slate-300 hover:text-violet-700 dark:hover:text-violet-400 text-xs font-medium transition"
+        className="sh-btn sh-btn-ghost"
       >
         {generating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
         Pitch PDF

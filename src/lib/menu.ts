@@ -17,17 +17,18 @@ export interface MenuItem {
   href: string;
   icon: LucideIcon;
   badge?: "payments" | "requests";
+  group: "Manage" | "Billing" | "Support";
 }
 
 export const sideMenu: MenuItem[] = [
-  { title: "Overview", subtitle: "How the platform is doing", href: "/dashboard", icon: LayoutDashboard },
-  { title: "Stores", subtitle: "Every shop on Shei Hoise", href: "/dashboard/store", icon: Store },
-  { title: "Payments", subtitle: "Subscription invoices", href: "/dashboard/subscription/invoices", icon: FileText, badge: "payments" },
-  { title: "Subscriptions", subtitle: "Plan assignments across all stores", href: "/dashboard/subscription/store-subscriptions", icon: BadgeCheck },
-  { title: "Plans", subtitle: "What you sell to stores", href: "/dashboard/subscription/plans", icon: Layers },
-  { title: "Plan overview", subtitle: "Share or print for merchants", href: "/dashboard/subscription/overview", icon: Presentation },
-  { title: "Requests", subtitle: "Messages from visitors and owners", href: "/dashboard/user-requests", icon: Inbox, badge: "requests" },
-  { title: "FAQ", subtitle: "Help questions for the public site", href: "/dashboard/faq", icon: HelpCircle },
+  { title: "Overview", subtitle: "How the platform is doing", href: "/dashboard", icon: LayoutDashboard, group: "Manage" },
+  { title: "Stores", subtitle: "Every shop on Shei Hoise", href: "/dashboard/store", icon: Store, group: "Manage" },
+  { title: "Payments", subtitle: "Subscription invoices", href: "/dashboard/subscription/invoices", icon: FileText, badge: "payments", group: "Billing" },
+  { title: "Subscriptions", subtitle: "Plan assignments across all stores", href: "/dashboard/subscription/store-subscriptions", icon: BadgeCheck, group: "Billing" },
+  { title: "Plans", subtitle: "What you sell to stores", href: "/dashboard/subscription/plans", icon: Layers, group: "Billing" },
+  { title: "Plan overview", subtitle: "Share or print for merchants", href: "/dashboard/subscription/overview", icon: Presentation, group: "Billing" },
+  { title: "Requests", subtitle: "Messages from visitors and owners", href: "/dashboard/user-requests", icon: Inbox, badge: "requests", group: "Support" },
+  { title: "FAQ", subtitle: "Help questions for the public site", href: "/dashboard/faq", icon: HelpCircle, group: "Support" },
 ];
 
 /** Pages reached from inside another page, not from the sidebar */

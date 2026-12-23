@@ -35,10 +35,10 @@ export function Stat({
   color?: keyof typeof STAT_COLORS;
 }) {
   return (
-    <div className="sh-card relative grid content-start gap-0.5 overflow-hidden p-[18px]">
-      <i className="absolute left-0 top-[18px] bottom-[18px] w-1 rounded-r" style={{ background: STAT_COLORS[color] }} />
+    <div className="sh-card relative grid content-start gap-0.5 overflow-hidden px-[18px] py-3.5">
+      <i className="absolute left-0 top-3.5 bottom-3.5 w-1 rounded-r" style={{ background: STAT_COLORS[color] }} />
       <span className="text-[12.5px] font-semibold text-muted-foreground">{label}</span>
-      <strong className="truncate text-[28px] leading-tight">{value}</strong>
+      <strong className="truncate text-2xl leading-tight">{value}</strong>
       {hint && <small className="text-muted-foreground">{hint}</small>}
     </div>
   );

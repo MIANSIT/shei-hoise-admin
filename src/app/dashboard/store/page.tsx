@@ -169,11 +169,11 @@ export default function StoreOwnersPage() {
         ) : filtered.length === 0 ? (
           <Empty>No stores match your search or filter</Empty>
         ) : (
-          <div className="sh-card overflow-x-auto p-4">
+          <div className="sh-card overflow-x-auto px-4 py-2">
             <table className="sh-table">
               <thead>
                 <tr>
-                  <th>Store</th><th>Owner</th><th>Plan</th><th>Ends on</th><th>Status</th><th>Online</th><th />
+                  <th>Store</th><th>Owner</th><th>Plan</th><th>Ends on</th><th>Status</th><th className="text-center">Online</th><th />
                 </tr>
               </thead>
               <tbody>
@@ -187,19 +187,19 @@ export default function StoreOwnersPage() {
                         <div className="flex items-center gap-3 text-left">
                           <Avatar name={store?.store_name ?? owner} />
                           <div>
-                            <b className="block">{store?.store_name ?? "No store yet"}</b>
-                            {store && <small className="text-muted-foreground">/{store.store_slug}</small>}
+                            <b className="block text-[14px] text-foreground">{store?.store_name ?? "No store yet"}</b>
+                            {store && <small className="text-[12px] text-violet-600 dark:text-violet-300">/{store.store_slug}</small>}
                           </div>
                         </div>
                       </td>
                       <td data-label="Owner">
-                        <div>
+                        <div className="text-[13.5px] font-semibold text-foreground">
                           {owner}
-                          <small className="block text-muted-foreground">{user.phone ?? user.email}</small>
+                          <small className="block text-[12px] font-normal text-muted-foreground">{user.phone ?? user.email}</small>
                         </div>
                       </td>
-                      <td data-label="Plan">{sub?.subscription_plans?.name ?? "—"}</td>
-                      <td data-label="Ends on">{end ? new Date(end).toLocaleDateString("en-GB") : "—"}</td>
+                      <td data-label="Plan">{sub?.subscription_plans?.name ? <Pill color="violet">{sub.subscription_plans.name}</Pill> : <span className="text-muted-foreground">—</span>}</td>
+                      <td data-label="Ends on" className="whitespace-nowrap text-[13px] text-muted-foreground">{end ? new Date(end).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—"}</td>
                       <td data-label="Status">
                         {store ? (
                           <div className="flex flex-wrap gap-1.5">
@@ -210,7 +210,7 @@ export default function StoreOwnersPage() {
                           <Pill color="amber">No store</Pill>
                         )}
                       </td>
-                      <td data-label="Online">
+                      <td data-label="Online" className="text-center">
                         {store && (
                           <Switch
                             aria-label={`${store.store_name} online`}
