@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { Modal, Switch } from "antd";
 import { Plus, X } from "lucide-react";
 import { SubscriptionPlan, CreatePlanInput } from "@/lib/types/subscription.types";
-import { PRESET_FEATURES, PRESET_LIMITS } from "@/lib/constants/planFeaturePresets";
+import {
+  PRESET_FEATURES, PRESET_LIMITS, FEATURE_GROUPS, CORE_LIMIT_KEYS, limitLabel,
+} from "@/lib/constants/planFeaturePresets";
 import { CUSTOM_PRICING_FEATURE, isCustomPriced } from "@/lib/utils/customPricing";
 
 interface PlanFormModalProps {
@@ -115,6 +117,21 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
     setLimitItems((prev) =>
       prev.map((l) => (l.key === oldKey ? { ...l, key: newKey } : l))
     );
+
+  /** Core limit field: empty removes the key, otherwise saves the number (-1 = unlimited). */
+  const setCoreLimit = (key: string, raw: string) => {
+    if (raw === "") {
+      setLimitItems((prev) => prev.filter((l) => l.key !== key));
+      return;
+    }
+    const value = Math.max(-1, Math.trunc(Number(raw)));
+    if (Number.isNaN(value)) return;
+    setLimitItems((prev) =>
+      prev.some((l) => l.key === key)
+        ? prev.map((l) => (l.key === key ? { ...l, value } : l))
+        : [...prev, { key, value }]
+    );
+  };
 
   /* ── Branches ── */
   const branchesOn = !!featureItems.find((f) => f.key === "multi_branch")?.enabled;
@@ -367,6 +384,7 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
           </label>
         </div>
 
+
         {/* ── BRANCHES ── */}
         <div className={sectionCls}>
           <div className="flex items-center justify-between mb-3">
@@ -482,19 +500,35 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
           </div>
 
           {/* Quick-add preset chips */}
-          <div className="flex flex-wrap gap-1.5 mb-3">
-            {PRESET_FEATURES.filter((p) => !featureItems.some((f) => f.key === p.key)).map(
-              (p) => (
-                <button
-                  key={p.key}
-                  type="button"
-                  onClick={() => addFeature(p.key)}
-                  className="px-2.5 py-0.5 rounded-full border border-dashed border-violet-300 dark:border-violet-500/40 text-violet-600 dark:text-violet-400 text-[11px] font-medium hover:bg-violet-50 dark:hover:bg-violet-500/10 transition"
-                >
-                  + {p.label}
-                </button>
-              )
-            )}
+          <div className="flex flex-col gap-2.5 mb-3">
+            {FEATURE_GROUPS.map((group) => {
+              const chips = PRESET_FEATURES.filter(
+                (p) => p.group === group && !featureItems.some((f) => f.key === p.key)
+              );
+              if (chips.length === 0) return null;
+              return (
+                <div key={group}>
+                  <p className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    {group}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {chips.map((p) => (
+                      <button
+                        key={p.key}
+                        type="button"
+                        title={`${p.key} — ${p.desc}`}
+                        onClick={() => addFeature(p.key)}
+                        className="px-2.5 py-0.5 rounded-full border border-dashed border-violet-300 dark:border-violet-500/40 text-violet-600 dark:text-violet-400 text-[11px] font-medium hover:bg-violet-50 dark:hover:bg-violet-500/10 transition"
+                      >
+                        + {p.label}
+                        <span className="ml-1 font-mono text-[9px] opacity-60">{p.key}</span>
+                        {p.labelOnly && <span className="ml-1 text-amber-600">· label only</span>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {featureItems.length === 0 ? (
@@ -518,6 +552,15 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
                           <span className="ml-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400">
                             ({f.key})
                           </span>
+                          {preset.labelOnly ? (
+                            <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-px text-[10px] font-semibold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                              label only, no effect in the app
+                            </span>
+                          ) : (
+                            <span className="block text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                              {preset.desc}
+                            </span>
+                          )}
                         </span>
                       ) : (
                         <input
@@ -563,13 +606,46 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
           )}
         </div>
 
+        {/* ── CORE LIMITS ── */}
+        <div className={sectionCls}>
+          <p className={labelCls + " mb-0"}>Plan limits</p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-3">
+            Use -1 for unlimited. Leave a field empty to not save that limit.
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {CORE_LIMIT_KEYS.map((key) => {
+              const cur = limitItems.find((l) => l.key === key);
+              return (
+                <div key={key}>
+                  <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                    {limitLabel(key)}
+                  </label>
+                  <input
+                    type="number"
+                    min={-1}
+                    className={inputCls}
+                    placeholder="not set"
+                    value={cur ? cur.value : ""}
+                    onChange={(e) => setCoreLimit(key, e.target.value)}
+                  />
+                  {key === "max_images_per_product" && (
+                    <p className="mt-1 text-[10px] text-amber-600 dark:text-amber-400">
+                      The app never keeps more than 5 photos per product, so a value above 5 has no effect.
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         {/* ── LIMITS ── */}
         <div className={sectionCls}>
           <div className="flex items-center justify-between mb-3">
             <div>
               <p className={labelCls + " mb-0"}>Limits</p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Set numeric limits. Check &quot;Unlimited&quot; to remove a cap.
+                Extra custom limits (the standard ones are above). Check &quot;Unlimited&quot; to remove a cap.
               </p>
             </div>
             <button
@@ -583,7 +659,7 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
 
           {/* Quick-add preset chips */}
           <div className="flex flex-wrap gap-1.5 mb-3">
-            {PRESET_LIMITS.filter((p) => !limitItems.some((l) => l.key === p.key)).map(
+            {PRESET_LIMITS.filter((p) => !CORE_LIMIT_KEYS.includes(p.key) && !limitItems.some((l) => l.key === p.key)).map(
               (p) => (
                 <button
                   key={p.key}
@@ -597,13 +673,13 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
             )}
           </div>
 
-          {limitItems.length === 0 ? (
+          {limitItems.filter((l) => !CORE_LIMIT_KEYS.includes(l.key)).length === 0 ? (
             <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-3">
               No limits added yet. Use the chips above or click Add.
             </p>
           ) : (
             <div className="flex flex-col gap-2">
-              {limitItems.map((l) => {
+              {limitItems.filter((l) => !CORE_LIMIT_KEYS.includes(l.key)).map((l) => {
                 const preset = PRESET_LIMITS.find((p) => p.key === l.key);
                 const isUnlimited = l.value === -1;
                 return (
