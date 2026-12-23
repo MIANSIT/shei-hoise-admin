@@ -33,6 +33,7 @@ import { updateStoreSubscription } from "@/lib/queries/subscription/storeSubscri
 import { addBillingCycle, monthsBetween } from "@/lib/utils/billingCycle";
 import { withPendingPlanSwitch, withoutPendingPlanSwitch } from "@/lib/utils/planSwitch";
 import { isPayLaterInvoice, withoutPayLaterInvoice } from "@/lib/utils/payLater";
+import { keepsAccessWithoutInvoice } from "@/lib/utils/subscriptionAccess";
 
 function formatDate(iso?: string | null) {
   if (!iso) return "—";
@@ -177,6 +178,9 @@ export default function InvoiceDetailPage() {
               expires_at: periodEnd.toISOString(),
               payment_provider: payMethod,
               canceled_at: null,
+              // The main app checks this date before the period end, so an old trial
+              // date would lock a store that has paid.
+              trial_ends_at: null,
               metadata: withPendingPlanSwitch(existingMetadata, invoice.plan_id, periodStart.toISOString()),
             }
           : {
@@ -187,6 +191,9 @@ export default function InvoiceDetailPage() {
               expires_at: periodEnd.toISOString(),
               payment_provider: payMethod,
               canceled_at: null,
+              // The main app checks this date before the period end, so an old trial
+              // date would lock a store that has paid.
+              trial_ends_at: null,
               metadata: withoutPendingPlanSwitch(existingMetadata),
             };
       await Promise.all([
@@ -225,19 +232,31 @@ export default function InvoiceDetailPage() {
   const handleCancel = async () => {
     if (!invoice) return;
     setCanceling(true);
-    // Rejecting a payment also immediately cancels the linked subscription —
-    // otherwise the store stays "incomplete"/"active" and keeps open access
-    // (subscriptionAccess.ts only locks on a "cancelled" subscription status).
+    // Decide on the current subscription, not on the one loaded with the page.
+    const fresh = await getInvoiceById(invoice.id);
+    if (!fresh.success || !fresh.data) {
+      notifyError("Could not check the store's subscription, so nothing was changed. Try again.");
+      setCanceling(false);
+      return;
+    }
+    // A store with paid (or trial) time left keeps it: only this payment is
+    // refused. Otherwise the subscription is cancelled too, or the store would
+    // stay open on a payment that never arrived.
+    const keepSubscription = keepsAccessWithoutInvoice(fresh.data);
     const [invoiceRes, subRes] = await Promise.all([
       updateInvoice(invoice.id, { status: "cancelled" }),
-      updateStoreSubscription(invoice.subscription_id, {
-        status: SubscriptionStatus.CANCELED,
-        canceled_at: new Date().toISOString(),
-      }),
+      keepSubscription
+        ? Promise.resolve({ success: true })
+        : updateStoreSubscription(invoice.subscription_id, {
+            status: SubscriptionStatus.CANCELED,
+            canceled_at: new Date().toISOString(),
+          }),
     ]);
     if (invoiceRes.success) {
       success(
-        subRes.success
+        keepSubscription
+          ? "Invoice cancelled — the store keeps its current subscription"
+          : subRes.success
           ? "Invoice cancelled — subscription locked"
           : "Invoice cancelled, but failed to lock the subscription — cancel it manually"
       );
@@ -1016,8 +1035,11 @@ export default function InvoiceDetailPage() {
       >
         <p className="text-sm text-slate-600 dark:text-slate-300">
           {isSubmitted
-            ? "Reject this submitted payment? The invoice will be marked as cancelled and the store's subscription will be cancelled immediately, locking the store. The customer will need to resubmit."
-            : "Mark this invoice as cancelled? The store's subscription will be cancelled immediately, locking the store."}
+            ? "Reject this submitted payment? The invoice will be marked as cancelled and the customer will need to pay again."
+            : "Mark this invoice as cancelled?"}{" "}
+          {keepsAccessWithoutInvoice(invoice)
+            ? "The store stays open on its current subscription."
+            : "The store's subscription will be cancelled immediately, locking the store."}
         </p>
       </Modal>
     </>

@@ -5,6 +5,7 @@ import { Modal, Switch } from "antd";
 import { Plus, X } from "lucide-react";
 import { SubscriptionPlan, CreatePlanInput } from "@/lib/types/subscription.types";
 import { PRESET_FEATURES, PRESET_LIMITS } from "@/lib/constants/planFeaturePresets";
+import { CUSTOM_PRICING_FEATURE, isCustomPriced } from "@/lib/utils/customPricing";
 
 interface PlanFormModalProps {
   open: boolean;
@@ -38,7 +39,10 @@ const DEFAULT_FORM: CreatePlanInput = {
 };
 
 function toFeatureItems(obj: Record<string, unknown>): FeatureItem[] {
-  return Object.entries(obj).map(([key, v]) => ({ key, enabled: !!v }));
+  // The pricing flag has its own switch in the form, so it isn't listed as a feature.
+  return Object.entries(obj)
+    .filter(([key]) => key !== CUSTOM_PRICING_FEATURE)
+    .map(([key, v]) => ({ key, enabled: !!v }));
 }
 function toLimitItems(obj: Record<string, unknown>): LimitItem[] {
   return Object.entries(obj).map(([key, v]) => ({ key, value: Number(v) }));
@@ -48,6 +52,7 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
   const [form, setForm] = useState<CreatePlanInput>(DEFAULT_FORM);
   const [featureItems, setFeatureItems] = useState<FeatureItem[]>([]);
   const [limitItems, setLimitItems] = useState<LimitItem[]>([]);
+  const [customPriced, setCustomPriced] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -69,10 +74,12 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
         features: plan.features,
         limits: plan.limits,
       });
+      setCustomPriced(isCustomPriced(plan));
       setFeatureItems(toFeatureItems(plan.features));
       setLimitItems(toLimitItems(plan.limits));
     } else {
       setForm(DEFAULT_FORM);
+      setCustomPriced(false);
       setFeatureItems([]);
       setLimitItems([]);
     }
@@ -155,10 +162,17 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
 
   /* ── Submit ── */
   const handleSubmit = async () => {
-    const featuresObj = Object.fromEntries(featureItems.map((f) => [f.key, f.enabled]));
+    const featuresObj = {
+      ...Object.fromEntries(featureItems.map((f) => [f.key, f.enabled])),
+      ...(customPriced ? { [CUSTOM_PRICING_FEATURE]: true } : {}),
+    };
     const limitsObj = Object.fromEntries(limitItems.map((l) => [l.key, l.value]));
     setSaving(true);
-    await onSave({ ...form, features: featuresObj, limits: limitsObj }, plan?.id);
+    // The half-yearly column doesn't accept null; 0 means "Monthly × 6".
+    const prices = customPriced
+      ? { price_monthly: 0, price_half_yearly: 0, price_yearly: 0 }
+      : { price_half_yearly: form.price_half_yearly ?? 0 };
+    await onSave({ ...form, ...prices, features: featuresObj, limits: limitsObj }, plan?.id);
     setSaving(false);
   };
 
@@ -225,6 +239,23 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
         </div>
 
         {/* Pricing */}
+        <div className={sectionCls + " flex items-center justify-between gap-4"}>
+          <div>
+            <p className={labelCls + " mb-0"}>Price set per store</p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Customers see &quot;Custom price&quot; and a contact button. You enter each store&apos;s monthly
+              and yearly price when you assign the plan.
+            </p>
+          </div>
+          <Switch
+            size="small"
+            aria-label="Price set per store"
+            checked={customPriced}
+            onChange={setCustomPriced}
+            style={customPriced ? { backgroundColor: "#10b981" } : {}}
+          />
+        </div>
+        {!customPriced && (<>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className={labelCls}>Monthly Price (৳)</label>
@@ -274,6 +305,7 @@ export function PlanFormModal({ open, plan, onClose, onSave }: PlanFormModalProp
           Leave Half Yearly Price blank to default to Monthly × 6. A custom-length subscription
           (e.g. 2 or 4 months) is priced per-store when assigning it — it isn&apos;t listed here.
         </p>
+        </>)}
 
         {/* Trial & Sort */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

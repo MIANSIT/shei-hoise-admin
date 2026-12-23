@@ -15,6 +15,7 @@ import {
   halfYearlySavingsPct,
   effectiveHalfYearlyPrice,
 } from "@/lib/utils/planComparison";
+import { isCustomPriced } from "@/lib/utils/customPricing";
 
 // Capture width in css px, the matching A4 page height, and the white margin
 // left above/below content on continuation pages.
@@ -304,7 +305,7 @@ export function PlanComparisonPdfButton({ plans }: { plans: SubscriptionPlan[] }
                   <td style={{ padding: "12px 8px", color: "#64748b", borderBottom: "1px solid #f1f5f9" }}>Monthly</td>
                   {comparable.map((p) => (
                     <td key={p.id} style={{ textAlign: "center", padding: "12px 8px", fontWeight: 800, fontSize: 13, borderBottom: "1px solid #f1f5f9", backgroundColor: p.is_featured ? "#F5F8FB" : "transparent" }}>
-                      {formatMoney(p.price_monthly, p.currency)}
+                      {isCustomPriced(p) ? "Custom price" : formatMoney(p.price_monthly, p.currency)}
                     </td>
                   ))}
                 </tr>
@@ -315,7 +316,7 @@ export function PlanComparisonPdfButton({ plans }: { plans: SubscriptionPlan[] }
                     const pct = halfYearlySavingsPct(p.price_monthly, price);
                     return (
                       <td key={p.id} style={{ textAlign: "center", padding: "12px 8px", borderBottom: "1px solid #f1f5f9", backgroundColor: p.is_featured ? "#F5F8FB" : "transparent" }}>
-                        <div style={{ fontWeight: 800, fontSize: 13 }}>{formatMoney(price, p.currency)}</div>
+                        <div style={{ fontWeight: 800, fontSize: 13 }}>{isCustomPriced(p) ? "Custom price" : formatMoney(price, p.currency)}</div>
                         {pct > 0 && (
                           <span style={{ display: "inline-block", marginTop: 3, fontSize: 9, fontWeight: 700, color: "#92700e", background: "#fef3c7", borderRadius: 8, padding: "1px 7px" }}>
                             save {pct}%
@@ -331,7 +332,7 @@ export function PlanComparisonPdfButton({ plans }: { plans: SubscriptionPlan[] }
                     const pct = yearlySavingsPct(p.price_monthly, p.price_yearly);
                     return (
                       <td key={p.id} style={{ textAlign: "center", padding: "12px 8px", borderBottom: "1px solid #f1f5f9", backgroundColor: p.is_featured ? "#F5F8FB" : "transparent" }}>
-                        <div style={{ fontWeight: 800, fontSize: 13 }}>{formatMoney(p.price_yearly, p.currency)}</div>
+                        <div style={{ fontWeight: 800, fontSize: 13 }}>{isCustomPriced(p) ? "Custom price" : formatMoney(p.price_yearly, p.currency)}</div>
                         {pct > 0 && (
                           <span style={{ display: "inline-block", marginTop: 3, fontSize: 9, fontWeight: 700, color: "#92700e", background: "#fef3c7", borderRadius: 8, padding: "1px 7px" }}>
                             save {pct}%

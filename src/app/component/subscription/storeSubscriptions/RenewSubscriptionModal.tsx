@@ -9,7 +9,17 @@ import {
   BillingCycle,
   BILLING_CYCLE_LABELS,
 } from "@/lib/types/subscription.types";
-import { addBillingCycle, calcCycleAmount } from "@/lib/utils/billingCycle";
+import { addBillingCycle } from "@/lib/utils/billingCycle";
+import {
+  AgreedPrice,
+  NO_AGREED_PRICE,
+  getAgreedPrice,
+  isCustomPriced,
+  missingPriceMessage,
+  planOptionLabel,
+  storeCycleAmount,
+} from "@/lib/utils/customPricing";
+import { AgreedPriceFields } from "./AgreedPriceFields";
 
 interface RenewSubscriptionModalProps {
   open: boolean;
@@ -21,6 +31,7 @@ interface RenewSubscriptionModalProps {
     billing_cycle: BillingCycle;
     period_start: string;
     period_end: string;
+    agreed_price: AgreedPrice;
   }) => Promise<void>;
 }
 
@@ -49,6 +60,7 @@ export function RenewSubscriptionModal({
   const [planId, setPlanId] = useState("");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(BillingCycle.MONTHLY);
   const [customMonths, setCustomMonths] = useState(2);
+  const [agreedPrice, setAgreedPrice] = useState<AgreedPrice>(NO_AGREED_PRICE);
   const [overrideDates, setOverrideDates] = useState(false);
   const [periodStartInput, setPeriodStartInput] = useState("");
   const [periodEndInput, setPeriodEndInput] = useState("");
@@ -59,6 +71,7 @@ export function RenewSubscriptionModal({
       setPlanId(subscription.plan_id);
       setBillingCycle(subscription.billing_cycle);
     }
+    setAgreedPrice(getAgreedPrice(subscription?.metadata));
     setCustomMonths(2);
     setOverrideDates(false);
     setPeriodStartInput("");
@@ -68,7 +81,9 @@ export function RenewSubscriptionModal({
   if (!subscription) return null;
 
   const selectedPlan = plans.find((p) => p.id === planId) ?? null;
-  const amount = selectedPlan ? calcCycleAmount(selectedPlan, billingCycle, customMonths) : null;
+  const amount = selectedPlan
+    ? storeCycleAmount(selectedPlan, agreedPrice, billingCycle, customMonths)
+    : null;
 
   const now = new Date();
   const existingEnd = subscription.current_period_end ? new Date(subscription.current_period_end) : null;
@@ -80,7 +95,7 @@ export function RenewSubscriptionModal({
   const periodEnd = overrideDates && periodEndInput ? new Date(periodEndInput) : autoPeriodEnd;
 
   const handleSubmit = async () => {
-    if (!planId) return;
+    if (!planId || amount === null) return;
     setSaving(true);
     try {
       await onRenew({
@@ -88,6 +103,7 @@ export function RenewSubscriptionModal({
         billing_cycle: billingCycle,
         period_start: periodStart.toISOString(),
         period_end: periodEnd.toISOString(),
+        agreed_price: agreedPrice,
       });
     } finally {
       setSaving(false);
@@ -129,10 +145,14 @@ export function RenewSubscriptionModal({
             size="large"
             options={plans.map((p) => ({
               value: p.id,
-              label: `${p.name} — ৳${p.price_monthly.toLocaleString()}/mo`,
+              label: planOptionLabel(p),
             }))}
           />
         </div>
+
+        {isCustomPriced(selectedPlan) && (
+          <AgreedPriceFields value={agreedPrice} onChange={setAgreedPrice} />
+        )}
 
         <div>
           <label className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1.5 block">
@@ -175,6 +195,11 @@ export function RenewSubscriptionModal({
               {amount !== null ? `৳${amount.toLocaleString()}` : "—"} {selectedPlan?.currency}
             </span>
           </div>
+          {selectedPlan && amount === null && (
+            <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 mb-1.5">
+              {missingPriceMessage(billingCycle)}
+            </p>
+          )}
           <div className="flex items-center justify-between text-sm">
             <span className="text-slate-500">New period</span>
             <span className="font-semibold text-slate-700 dark:text-slate-300 text-right">
@@ -243,7 +268,7 @@ export function RenewSubscriptionModal({
         </button>
         <button
           onClick={handleSubmit}
-          disabled={saving || !planId}
+          disabled={saving || !planId || amount === null}
           className="px-5 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 disabled:opacity-60 shadow-md shadow-violet-500/20 transition"
         >
           {saving ? "Generating…" : "Generate Renewal Invoice"}

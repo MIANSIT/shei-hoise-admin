@@ -8,6 +8,7 @@ import { SubscriptionPlan } from "@/lib/types/subscription.types";
 import { PAYMENT_DETAILS } from "@/lib/constants/paymentDetails";
 import { featureLabel, limitLabel } from "@/lib/constants/planFeaturePresets";
 import { effectiveHalfYearlyPrice, halfYearlySavingsPct } from "@/lib/utils/planComparison";
+import { includedFeatureKeys, isCustomPriced } from "@/lib/utils/customPricing";
 
 // Capture width in css px, the matching A4 page height, and the white margin
 // left above/below content on continuation pages.
@@ -32,7 +33,7 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
   const pdfRef = useRef<HTMLDivElement>(null);
 
   const pd = PAYMENT_DETAILS;
-  const includedFeatures = Object.entries(plan.features).filter(([, v]) => !!v);
+  const includedFeatures = includedFeatureKeys(plan);
   const limitEntries = Object.entries(plan.limits);
 
   const yearlyMonthlyEquivalent = plan.price_monthly * 12;
@@ -230,6 +231,14 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
           )}
 
           {/* Pricing */}
+          {isCustomPriced(plan) ? (
+            <div style={{ borderRadius: 16, border: "2px solid #13304A", padding: "18px 16px", textAlign: "center", marginBottom: 16, marginTop: plan.trial_days > 0 ? 0 : 28 }}>
+              <div style={{ fontSize: 26, fontWeight: 900, color: "#0f172a" }}>Custom price</div>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>
+                Based on what you need, billed monthly or yearly
+              </div>
+            </div>
+          ) : (
           <div style={{ display: "flex", gap: 14, marginBottom: 16, marginTop: plan.trial_days > 0 ? 0 : 28 }}>
             <div style={{ flex: 1, borderRadius: 16, border: "2px solid #E8EEF4", padding: "18px 16px", textAlign: "center" }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 1 }}>
@@ -273,6 +282,7 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
               )}
             </div>
           </div>
+          )}
 
           <div
             style={{
@@ -286,7 +296,9 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
               marginBottom: 28,
             }}
           >
-            Need a different term — 2, 4, or any custom number of months? Contact us — {pd.company.phone} · {pd.company.email}
+            {isCustomPriced(plan)
+              ? "Tell us what you need and we will send you a price. Contact us"
+              : "Need a different term — 2, 4, or any custom number of months? Contact us"} — {pd.company.phone} · {pd.company.email}
           </div>
 
           {/* Features */}
@@ -304,7 +316,7 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
                 "Order & inventory management",
                 "Coupons & flash sales",
                 "Customer accounts & reviews",
-                ...includedFeatures.map(([k]) => featureLabel(k)),
+                ...includedFeatures.map((k) => featureLabel(k)),
               ].map((label, i) => (
                 <div key={`${label}-${i}`} style={{ display: "flex", alignItems: "flex-start", gap: 8, fontSize: 12.5, color: "#334155" }}>
                   <span style={{ color: "#16a34a", fontWeight: 900 }}>✓</span>

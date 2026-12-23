@@ -16,6 +16,7 @@ import {
   CreatePlanInput,
 } from "@/lib/types/subscription.types";
 import { effectiveHalfYearlyPrice } from "@/lib/utils/planComparison";
+import { includedFeatureKeys, isCustomPriced } from "@/lib/utils/customPricing";
 
 import { getStoreSubscriptions } from "@/lib/queries/subscription/storeSubscriptions/getStoreSubscriptions";
 import { featureLabel, limitLabel } from "@/lib/constants/planFeaturePresets";
@@ -167,11 +168,17 @@ export default function SubscriptionPlansPage() {
                     {!plan.is_public && <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">Private</span>}
                   </div>
                   <strong className="text-[34px] leading-tight">
-                    {money(plan.price_monthly)}
-                    <small className="text-[13px] font-normal opacity-70">/month</small>
+                    {isCustomPriced(plan) ? "Custom price" : (
+                      <>
+                        {money(plan.price_monthly)}
+                        <small className="text-[13px] font-normal opacity-70">/month</small>
+                      </>
+                    )}
                   </strong>
                   <div className={`text-[13px] ${soft}`}>
-                    {money(effectiveHalfYearlyPrice(plan))} / 6 months · {money(plan.price_yearly)} / year
+                    {isCustomPriced(plan)
+                      ? "Set for each store when you assign the plan"
+                      : `${money(effectiveHalfYearlyPrice(plan))} / 6 months · ${money(plan.price_yearly)} / year`}
                   </div>
                   <div className={`text-[13px] ${soft}`}>
                     {stores} active store{stores === 1 ? "" : "s"}
@@ -186,7 +193,7 @@ export default function SubscriptionPlansPage() {
                         <b>{v === -1 ? "Unlimited" : String(v)}</b>
                       </li>
                     ))}
-                    {Object.entries(plan.features).filter(([, v]) => v).map(([k]) => (
+                    {includedFeatureKeys(plan).map((k) => (
                       <li key={k} className="flex items-center gap-2 py-0.5">
                         <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={3} />
                         {featureLabel(k)}

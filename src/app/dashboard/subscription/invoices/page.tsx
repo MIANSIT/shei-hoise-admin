@@ -164,6 +164,9 @@ ${line}` : line;
               expires_at: periodEnd.toISOString(),
               payment_provider: payMethod,
               canceled_at: null,
+              // The main app checks this date before the period end, so an old trial
+              // date would lock a store that has paid.
+              trial_ends_at: null,
               metadata: withPendingPlanSwitch(existingMetadata, inv.plan_id, periodStart.toISOString()),
             }
           : {
@@ -174,6 +177,9 @@ ${line}` : line;
               expires_at: periodEnd.toISOString(),
               payment_provider: payMethod,
               canceled_at: null,
+              // The main app checks this date before the period end, so an old trial
+              // date would lock a store that has paid.
+              trial_ends_at: null,
               metadata: withoutPendingPlanSwitch(existingMetadata),
             };
       await Promise.all([

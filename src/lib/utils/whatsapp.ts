@@ -26,8 +26,8 @@ export interface RenewalReminderInput {
   periodEnd: Date;
   /** Cycle label, e.g. "Monthly". Shown next to the price. */
   cycleLabel: string;
-  /** Price of the plan the store is on, for its billing cycle. */
-  amount: number;
+  /** Price of the plan the store is on, for its billing cycle. Null when a per-store price isn't agreed yet. */
+  amount: number | null;
   currency?: string;
   /** Custom durations have no fixed price list, so the owner is told to get in touch. */
   isCustom: boolean;
@@ -83,11 +83,13 @@ export function buildRenewalReminder(input: RenewalReminderInput): string {
     ].join("\n");
   }
 
-  if (isCustom) {
+  if (isCustom || amount === null) {
     const months = customMonths && customMonths > 0 ? customMonths : null;
     return [
       ...intro,
-      months
+      !isCustom
+        ? "Your plan's price is agreed with us directly. Please reply to this message and we will confirm the renewal price."
+        : months
         ? `Your plan is a custom ${months}-month plan, so the renewal price is confirmed by us. Please reply to this message and tell us if you want to renew for ${months} month${months > 1 ? "s" : ""} again or a different number of months.`
         : "Your plan has a custom duration, so the renewal price is confirmed by us. Please reply to this message and tell us how many months you would like.",
       "",

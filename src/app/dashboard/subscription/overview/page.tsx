@@ -15,6 +15,7 @@ import {
   halfYearlySavingsPct,
   effectiveHalfYearlyPrice,
 } from "@/lib/utils/planComparison";
+import { isCustomPriced } from "@/lib/utils/customPricing";
 
 // Baseline platform capabilities — always included, regardless of plan.
 // Edit this list here when the product changes; the page (and its PDF) picks
@@ -266,7 +267,7 @@ export default function PlanOverviewPage() {
                         <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400">Monthly</td>
                         {comparable.map((p) => (
                           <td key={p.id} className={`px-4 py-2.5 text-center font-bold text-slate-800 dark:text-slate-100 ${p.is_featured ? "bg-violet-50 dark:bg-violet-500/10" : ""}`}>
-                            {formatMoney(p.price_monthly, p.currency)}
+                            {isCustomPriced(p) ? "Custom price" : formatMoney(p.price_monthly, p.currency)}
                           </td>
                         ))}
                       </tr>
@@ -277,7 +278,7 @@ export default function PlanOverviewPage() {
                           const pct = halfYearlySavingsPct(p.price_monthly, price);
                           return (
                             <td key={p.id} className={`px-4 py-2.5 text-center ${p.is_featured ? "bg-violet-50 dark:bg-violet-500/10" : ""}`}>
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{formatMoney(price, p.currency)}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100">{isCustomPriced(p) ? "Custom price" : formatMoney(price, p.currency)}</div>
                               {pct > 0 && (
                                 <span className="inline-block mt-1 text-[9px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/15 rounded-full px-2 py-0.5">
                                   save {pct}%
@@ -293,7 +294,7 @@ export default function PlanOverviewPage() {
                           const pct = yearlySavingsPct(p.price_monthly, p.price_yearly);
                           return (
                             <td key={p.id} className={`px-4 py-2.5 text-center ${p.is_featured ? "bg-violet-50 dark:bg-violet-500/10" : ""}`}>
-                              <div className="font-bold text-slate-800 dark:text-slate-100">{formatMoney(p.price_yearly, p.currency)}</div>
+                              <div className="font-bold text-slate-800 dark:text-slate-100">{isCustomPriced(p) ? "Custom price" : formatMoney(p.price_yearly, p.currency)}</div>
                               {pct > 0 && (
                                 <span className="inline-block mt-1 text-[9px] font-bold text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/15 rounded-full px-2 py-0.5">
                                   save {pct}%
