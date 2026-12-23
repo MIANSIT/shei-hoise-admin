@@ -9,6 +9,12 @@ import { PAYMENT_DETAILS } from "@/lib/constants/paymentDetails";
 import { featureLabel, limitLabel } from "@/lib/constants/planFeaturePresets";
 import { effectiveHalfYearlyPrice, halfYearlySavingsPct } from "@/lib/utils/planComparison";
 
+// Capture width in css px, the matching A4 page height, and the white margin
+// left above/below content on continuation pages.
+const PAGE_W = 794;
+const PAGE_H = Math.floor((PAGE_W * 842) / 595.28);
+const MARGIN = 28;
+
 function formatMoney(amount: number, currency: string) {
   const symbol = currency === "BDT" ? "৳" : `${currency} `;
   return `${symbol}${amount.toLocaleString()}`;
@@ -52,6 +58,15 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
         "display:block;position:fixed;top:0;left:0;width:794px;z-index:10000;background:#fff;";
       await new Promise((r) => setTimeout(r, 200));
 
+      const totalH = el.scrollHeight;
+      // Block positions must be read while the element is still visible.
+      const bodyEl = el.children[1] as HTMLElement;
+      const root = el.getBoundingClientRect();
+      const blocks = [el.children[0], ...Array.from(bodyEl.children)].map((b) => {
+        const r = b.getBoundingClientRect();
+        return { top: r.top - root.top, bottom: r.bottom - root.top };
+      });
+
       const canvas = await html2canvas(el, {
         scale: 2,
         useCORS: true,
@@ -65,9 +80,51 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
 
       const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
       const pdfW = pdf.internal.pageSize.getWidth();
-      const imgData = canvas.toDataURL("image/jpeg", 0.95);
-      const imgH = (canvas.height / canvas.width) * pdfW;
-      pdf.addImage(imgData, "JPEG", 0, 0, pdfW, imgH);
+      const toPdf = pdfW / PAGE_W; // css px -> pdf pt
+      const pxScale = canvas.width / PAGE_W; // css px -> canvas px
+
+      // Draw the css-pixel band [from, to] of the capture onto the current page.
+      const addBand = (from: number, to: number, y: number, width = PAGE_W, x = 0) => {
+        const top = Math.round(from * pxScale);
+        const h = Math.max(1, Math.min(canvas.height - top, Math.round((to - from) * pxScale)));
+        const slice = document.createElement("canvas");
+        slice.width = canvas.width;
+        slice.height = h;
+        slice.getContext("2d")!.drawImage(canvas, 0, top, canvas.width, h, 0, 0, canvas.width, h);
+        const ratio = width / PAGE_W;
+        pdf.addImage(slice.toDataURL("image/jpeg", 0.95), "JPEG", x, y, pdfW * ratio, (h / pxScale) * toPdf * ratio);
+      };
+
+      if (totalH <= PAGE_H) {
+        addBand(0, totalH, 0);
+      } else if (totalH <= PAGE_H * 1.15) {
+        // Barely too tall: shrink to keep it a true one-pager.
+        const k = PAGE_H / totalH;
+        addBand(0, totalH, 0, PAGE_W * k, (pdfW - pdfW * k) / 2);
+      } else {
+        // Break between sections, never through a line of text.
+        const ranges: [number, number][] = [];
+        let start = 0;
+        for (const b of blocks) {
+          const cap = ranges.length === 0 ? PAGE_H : PAGE_H - 2 * MARGIN;
+          if (b.bottom - start > cap && b.top > start + 1) {
+            ranges.push([start, b.top]);
+            start = b.top;
+          }
+        }
+        ranges.push([start, totalH]);
+
+        let page = 0;
+        for (const [from, to] of ranges) {
+          // A single section taller than a page is the only case that gets cut.
+          const cap = page === 0 ? PAGE_H : PAGE_H - 2 * MARGIN;
+          for (let a = from; a < to; a += cap) {
+            if (page > 0) pdf.addPage();
+            addBand(a, Math.min(to, a + cap), page === 0 ? 0 : MARGIN * toPdf);
+            page++;
+          }
+        }
+      }
 
       pdf.save(`${plan.slug || "plan"}-pricing.pdf`);
       success("Plan PDF downloaded!");
@@ -173,7 +230,7 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
           )}
 
           {/* Pricing */}
-          <div style={{ display: "flex", gap: 14, marginBottom: 16 }}>
+          <div style={{ display: "flex", gap: 14, marginBottom: 16, marginTop: plan.trial_days > 0 ? 0 : 28 }}>
             <div style={{ flex: 1, borderRadius: 16, border: "2px solid #E8EEF4", padding: "18px 16px", textAlign: "center" }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 1 }}>
                 Monthly
@@ -183,17 +240,7 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
               </div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>billed every month</div>
             </div>
-            <div style={{ flex: 1, borderRadius: 16, border: "2px solid #E8EEF4", padding: "18px 16px", textAlign: "center", position: "relative" }}>
-              {halfYearlySavings > 0 && (
-                <div
-                  style={{
-                    position: "absolute", top: -12, right: 12, backgroundColor: "#16a34a", color: "#fff",
-                    fontSize: 10, fontWeight: 700, padding: "3px 10px", borderRadius: 20,
-                  }}
-                >
-                  Save {halfYearlySavings}%
-                </div>
-              )}
+            <div style={{ flex: 1, borderRadius: 16, border: "2px solid #E8EEF4", padding: "18px 16px", textAlign: "center" }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: "#94a3b8", textTransform: "uppercase", letterSpacing: 1 }}>
                 Half Yearly
               </div>
@@ -201,18 +248,15 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
                 {formatMoney(halfYearlyPrice, plan.currency)}
               </div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>billed every 6 months</div>
-            </div>
-            <div style={{ flex: 1, borderRadius: 16, border: "2px solid #13304A", padding: "18px 16px", textAlign: "center", position: "relative" }}>
-              {yearlySavingsPct > 0 && (
-                <div
-                  style={{
-                    position: "absolute", top: -12, right: 12, backgroundColor: "#16a34a", color: "#fff",
-                    fontSize: 10, fontWeight: 700, padding: "3px 10px", borderRadius: 20,
-                  }}
-                >
-                  Save {yearlySavingsPct}%
+              {halfYearlySavings > 0 && (
+                <div style={{ marginTop: 8 }}>
+                  <span style={{ backgroundColor: "#dcfce7", color: "#15803d", fontSize: 10, fontWeight: 700, padding: "3px 10px", borderRadius: 20 }}>
+                    Save {halfYearlySavings}%
+                  </span>
                 </div>
               )}
+            </div>
+            <div style={{ flex: 1, borderRadius: 16, border: "2px solid #13304A", padding: "18px 16px", textAlign: "center" }}>
               <div style={{ fontSize: 10, fontWeight: 700, color: "#13304A", textTransform: "uppercase", letterSpacing: 1 }}>
                 Yearly
               </div>
@@ -220,6 +264,13 @@ export function PlanPitchPdfButton({ plan }: { plan: SubscriptionPlan }) {
                 {formatMoney(plan.price_yearly, plan.currency)}
               </div>
               <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>billed every year</div>
+              {yearlySavingsPct > 0 && (
+                <div style={{ marginTop: 8 }}>
+                  <span style={{ backgroundColor: "#dcfce7", color: "#15803d", fontSize: 10, fontWeight: 700, padding: "3px 10px", borderRadius: 20 }}>
+                    Save {yearlySavingsPct}%
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 

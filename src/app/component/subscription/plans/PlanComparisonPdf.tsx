@@ -16,6 +16,12 @@ import {
   effectiveHalfYearlyPrice,
 } from "@/lib/utils/planComparison";
 
+// Capture width in css px, the matching A4 page height, and the white margin
+// left above/below content on continuation pages.
+const PAGE_W = 794;
+const PAGE_H = Math.floor((PAGE_W * 842) / 595.28);
+const MARGIN = 28;
+
 function formatMoney(amount: number, currency: string) {
   const symbol = currency === "BDT" ? "৳" : `${currency} `;
   return `${symbol}${amount.toLocaleString()}`;
@@ -64,13 +70,91 @@ export function PlanComparisonPdfButton({ plans }: { plans: SubscriptionPlan[] }
         windowHeight: el.scrollHeight,
       });
 
+      // Measure while the element is still on screen (css px, relative to it).
+      const totalH = el.scrollHeight;
+      const root = el.getBoundingClientRect();
+      const box = (n: Element) => {
+        const r = n.getBoundingClientRect();
+        return { top: r.top - root.top, bottom: r.bottom - root.top };
+      };
+      const thead = el.querySelector("thead");
+      const head = thead ? box(thead) : null;
+      // Break units: header, banner, each table row, footer. A section title
+      // row ("Capacity", "Features", the custom-term note) is glued to the
+      // row after it so it is never stranded at the bottom of a page.
+      const bodyEl = el.children[1] as HTMLElement;
+      const units: { top: number; bottom: number }[] = [box(el.children[0])];
+      for (const child of Array.from(bodyEl.children)) {
+        if (child.tagName !== "TABLE") {
+          units.push(box(child));
+          continue;
+        }
+        const rows = Array.from(child.querySelectorAll("tr"));
+        let glue: { top: number } | null = null;
+        for (const row of rows) {
+          const b = box(row);
+          const isTitle = !!row.querySelector("td[colspan]");
+          if (isTitle) {
+            glue = glue ?? { top: b.top };
+            continue;
+          }
+          units.push({ top: glue ? glue.top : b.top, bottom: b.bottom });
+          glue = null;
+        }
+      }
+
       el.style.cssText = "display:none;";
 
       const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
       const pdfW = pdf.internal.pageSize.getWidth();
-      const imgData = canvas.toDataURL("image/jpeg", 0.95);
-      const imgH = (canvas.height / canvas.width) * pdfW;
-      pdf.addImage(imgData, "JPEG", 0, 0, pdfW, imgH);
+      const toPdf = pdfW / PAGE_W; // css px -> pdf pt
+      const pxScale = canvas.width / PAGE_W; // css px -> canvas px
+
+      // Draw the css-pixel band [from, to] of the capture at css-pixel y on the page.
+      const addBand = (from: number, to: number, y: number, width = PAGE_W, x = 0) => {
+        const top = Math.round(from * pxScale);
+        const h = Math.max(1, Math.min(canvas.height - top, Math.round((to - from) * pxScale)));
+        const slice = document.createElement("canvas");
+        slice.width = canvas.width;
+        slice.height = h;
+        slice.getContext("2d")!.drawImage(canvas, 0, top, canvas.width, h, 0, 0, canvas.width, h);
+        const ratio = width / PAGE_W;
+        pdf.addImage(slice.toDataURL("image/jpeg", 0.95), "JPEG", x, y * toPdf, pdfW * ratio, (h / pxScale) * toPdf * ratio);
+      };
+
+      if (totalH <= PAGE_H) {
+        addBand(0, totalH, 0);
+      } else if (totalH <= PAGE_H * 1.15) {
+        // Barely too tall: shrink to keep it a true one-pager.
+        const k = PAGE_H / totalH;
+        addBand(0, totalH, 0, PAGE_W * k, (pdfW - pdfW * k) / 2);
+      } else {
+        const headH = head ? head.bottom - head.top : 0;
+        const capFor = (page: number) => (page === 0 ? PAGE_H : PAGE_H - 2 * MARGIN - headH);
+        const ranges: [number, number][] = [];
+        let start = 0;
+        for (const u of units) {
+          if (u.bottom - start > capFor(ranges.length) && u.top > start + 1) {
+            ranges.push([start, u.top]);
+            start = u.top;
+          }
+        }
+        ranges.push([start, totalH]);
+
+        let page = 0;
+        for (const [from, to] of ranges) {
+          const cap = capFor(page);
+          for (let a = from; a < to; a += cap) {
+            if (page > 0) {
+              pdf.addPage();
+              // Repeat the plan names so every page can be read on its own.
+              if (head) addBand(head.top, head.bottom, MARGIN);
+            }
+            addBand(a, Math.min(to, a + cap), page === 0 ? 0 : MARGIN + headH);
+            page++;
+          }
+        }
+      }
 
       pdf.save("shei-hoise-plan-comparison.pdf");
       success("Comparison PDF downloaded!");
