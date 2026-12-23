@@ -24,6 +24,7 @@ export const FEATURE_GROUPS = [
   "Vendors",
   "Storefront & marketing",
   "Settings",
+  "Store settings sections",
   "Other",
   "Label only",
 ] as const;
@@ -72,6 +73,11 @@ export const PRESET_FEATURES: PresetFeature[] = [
   { group: "Settings", key: "page_shipping", label: "Shipping", desc: "Delivery Charges (Shipping)", isNew: true },
   { group: "Settings", key: "custom_domain", label: "Custom Domain", desc: "Own Domain" },
   { group: "Settings", key: "staff_accounts", label: "Staff Accounts", desc: "Staff & Roles, Activity Log" },
+  // STORE SETTINGS SECTIONS
+  { group: "Store settings sections", key: "section_invoice_options", label: "Invoice Options", desc: "Invoice options section in Store settings", isNew: true },
+  { group: "Store settings sections", key: "section_whatsapp_chat", label: "WhatsApp Chat", desc: "WhatsApp chat section in Store settings", isNew: true },
+  { group: "Store settings sections", key: "section_google_analytics", label: "Google Analytics", desc: "Google Analytics section in Store settings", isNew: true },
+  { group: "Store settings sections", key: "section_facebook_catalog", label: "Facebook Catalog", desc: "Facebook catalog section in Store settings", isNew: true },
   // OTHER
   { group: "Other", key: "export_data", label: "Stock Export Data", desc: "File exports" },
   { group: "Other", key: "trader_price_export", label: "Trader Price Export", desc: "File exports" },
