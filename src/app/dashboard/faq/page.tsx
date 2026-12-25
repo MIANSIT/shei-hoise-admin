@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Modal, Switch } from "antd";
-import { Plus, Pencil, Trash2, Check } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { useSheiNotification } from "@/lib/hooks/useSheiNotification";
 import { getFaqs } from "@/lib/queries/faq/getFaqs";
 import { createFaq, updateFaq } from "@/lib/queries/faq/saveFaq";
@@ -34,6 +34,19 @@ const emptyForm: FaqInput = {
   is_published: true,
 };
 
+const NEW_PAGE = "__new__";
+
+/** "facebook_seller" → "Facebook seller" */
+function pageLabel(key: string) {
+  const t = key.replace(/[_-]+/g, " ").trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** Same style as the existing pages: lowercase letters, numbers and underscores. */
+function normalizePageKey(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
 function wordCount(text: string) {
   return text.trim() ? text.trim().split(/\s+/).length : 0;
 }
@@ -45,6 +58,7 @@ export default function FaqPage() {
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<FaqTab>("all");
   const [pageFilter, setPageFilter] = useState("all");
+  const [newPageMode, setNewPageMode] = useState(false);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Faq | null>(null);
@@ -70,12 +84,14 @@ export default function FaqPage() {
   const openCreate = () => {
     const next = faqs.length ? Math.max(...faqs.map((f) => f.sort_order)) + 10 : 10;
     setEditing(null);
-    setForm({ ...emptyForm, sort_order: next });
+    setNewPageMode(false);
+    setForm({ ...emptyForm, sort_order: next, page: pageFilter === "all" ? DEFAULT_FAQ_PAGE : pageFilter });
     setModalOpen(true);
   };
 
   const openEdit = (faq: Faq) => {
     setEditing(faq);
+    setNewPageMode(false);
     setForm({
       question_en: faq.question_en,
       answer_en: faq.answer_en,
@@ -98,12 +114,16 @@ export default function FaqPage() {
       notifyError("English question is required");
       return;
     }
+    if (newPageMode && !normalizePageKey(form.page ?? "")) {
+      notifyError("Type the new page name, or pick an existing page");
+      return;
+    }
     if (isEmptyAnswer(form.answer_en)) {
       notifyError("Answer is required");
       return;
     }
     setSaving(true);
-    const page = (form.page ?? "").trim().toLowerCase().replace(/\s+/g, "-") || DEFAULT_FAQ_PAGE;
+    const page = normalizePageKey(form.page ?? "") || DEFAULT_FAQ_PAGE;
     const payload: FaqInput = {
       ...form,
       // Only sent when it matters, so saving keeps working before the "page"
@@ -152,23 +172,31 @@ export default function FaqPage() {
   const pages = useMemo(() => {
     const set = new Set<string>([DEFAULT_FAQ_PAGE]);
     faqs.forEach((f) => set.add(f.page || DEFAULT_FAQ_PAGE));
-    return Array.from(set).sort();
+    return Array.from(set).sort((x, y) =>
+      x === DEFAULT_FAQ_PAGE ? -1 : y === DEFAULT_FAQ_PAGE ? 1 : x.localeCompare(y),
+    );
   }, [faqs]);
+
+  const pageOf = (f: Faq) => f.page || DEFAULT_FAQ_PAGE;
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return faqs.filter(
       (f) =>
-        (pageFilter === "all" || (f.page || DEFAULT_FAQ_PAGE) === pageFilter) &&
         (!q ||
-        f.question_en.toLowerCase().includes(q) ||
-        answerToPlainText(f.answer_en).toLowerCase().includes(q) ||
-        f.question_bn.includes(search) ||
-        answerToPlainText(f.answer_bn).includes(search)),
+          f.question_en.toLowerCase().includes(q) ||
+          answerToPlainText(f.answer_en).toLowerCase().includes(q) ||
+          f.question_bn.includes(search) ||
+          answerToPlainText(f.answer_bn).includes(search)) &&
+        matchesTab(f, tab),
     );
-  }, [faqs, search, pageFilter]);
+  }, [faqs, search, tab]);
 
-  const visible = filtered.filter((f) => matchesTab(f, tab));
+  // Groups shown on screen: one card per page (or just the chosen page)
+  const groups = pages
+    .filter((p) => pageFilter === "all" || p === pageFilter)
+    .map((p) => ({ page: p, items: filtered.filter((f) => pageOf(f) === p) }))
+    .filter((g) => g.items.length > 0);
 
   return (
     <>
@@ -179,19 +207,18 @@ export default function FaqPage() {
       </HeaderActions>
 
       <PageBody>
+        {/* Which page's questions to show */}
+        <Tabs
+          value={pageFilter}
+          onChange={setPageFilter}
+          items={[
+            { key: "all", label: "All pages", count: faqs.length },
+            ...pages.map((p) => ({ key: p, label: pageLabel(p), count: faqs.filter((f) => pageOf(f) === p).length })),
+          ]}
+        />
+
         <FilterBar>
           <SearchBox value={search} onChange={setSearch} placeholder="Search questions and answers" />
-          <select
-            aria-label="Filter by page"
-            className={inputCls + " !w-auto"}
-            value={pageFilter}
-            onChange={(e) => setPageFilter(e.target.value)}
-          >
-            <option value="all">All pages</option>
-            {pages.map((p) => (
-              <option key={p} value={p}>{p}</option>
-            ))}
-          </select>
           <Tabs
             value={tab}
             onChange={setTab}
@@ -206,67 +233,64 @@ export default function FaqPage() {
 
         {loading ? (
           <Skeleton rows={3} />
-        ) : visible.length === 0 ? (
+        ) : groups.length === 0 ? (
           <Empty>
-            <b>{search || tab !== "all" ? "No FAQs match your filter" : "No FAQs yet"}</b>
-            {!search && tab === "all" && <p className="m-0 mt-1 text-sm">Click “Add question” to create one</p>}
+            <b>{search || tab !== "all" || pageFilter !== "all" ? "No FAQs match your filter" : "No FAQs yet"}</b>
+            {!search && tab === "all" && pageFilter === "all" && (
+              <p className="m-0 mt-1 text-sm">Click “Add question” to create one</p>
+            )}
           </Empty>
         ) : (
-          <div className="sh-card overflow-x-auto p-4">
-            <table className="sh-table">
-              <thead>
-                <tr>
-                  <th>#</th><th>Question</th><th>Page</th><th>English</th><th>বাংলা</th><th>Status</th><th>Published</th><th />
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((faq) => (
-                  <tr key={faq.id}>
-                    <td data-label="Order" className="text-muted-foreground">{faq.sort_order}</td>
-                    <td data-label="Question">
-                      <div className="max-w-md">
-                        <b className="block">{faq.question_en}</b>
-                        <small className="line-clamp-1 text-muted-foreground">{answerToPlainText(faq.answer_en)}</small>
+          groups.map(({ page, items }) => (
+            <section key={page} className="sh-card overflow-hidden">
+              <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-5 py-3">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="m-0 text-[15px] font-bold">{pageLabel(page)}</h2>
+                  <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-bold text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
+                    {items.length} {items.length === 1 ? "question" : "questions"}
+                  </span>
+                </div>
+                <code className="text-[11px] text-muted-foreground">{page}</code>
+              </div>
+              <ul className="m-0 list-none divide-y divide-border p-0">
+                {items.map((faq, i) => (
+                  <li key={faq.id} className="flex items-center gap-4 px-5 py-3.5 hover:bg-muted/40">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-muted text-xs font-bold text-muted-foreground">
+                      {i + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <b className="block truncate text-[14px]">{faq.question_en}</b>
+                      <small className="block truncate text-muted-foreground">{answerToPlainText(faq.answer_en)}</small>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        {!isEmptyAnswer(faq.answer_bn) && faq.question_bn ? (
+                          <Pill color="green">English + বাংলা</Pill>
+                        ) : (
+                          <Pill color="amber">বাংলা missing</Pill>
+                        )}
+                        {hasPlaceholder(faq) && <Pill color="amber">Needs review</Pill>}
                       </div>
-                    </td>
-                    <td data-label="Page"><Pill color="blue">{faq.page || DEFAULT_FAQ_PAGE}</Pill></td>
-                    {([
-                      ["English", faq.question_en && !isEmptyAnswer(faq.answer_en)],
-                      ["বাংলা", faq.question_bn && !isEmptyAnswer(faq.answer_bn)],
-                    ] as const).map(([lang, done]) => (
-                      <td key={lang} data-label={lang}>
-                        {done ? <Check className="h-4 w-4 text-emerald-600" aria-label="Filled" /> : <Pill color="rose">Missing</Pill>}
-                      </td>
-                    ))}
-                    <td data-label="Status">
-                      {hasPlaceholder(faq) ? (
-                        <Pill color="amber">Needs review</Pill>
-                      ) : (
-                        <Pill color={faq.is_published ? "green" : "violet"}>{faq.is_published ? "Published" : "Draft"}</Pill>
-                      )}
-                    </td>
-                    <td data-label="Published">
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3">
+                      <span className="hidden text-xs text-muted-foreground sm:block">
+                        {faq.is_published ? "Published" : "Draft"}
+                      </span>
                       <Switch
                         aria-label={`Publish ${faq.question_en}`}
                         checked={faq.is_published}
                         onChange={() => handleTogglePublished(faq)}
                       />
-                    </td>
-                    <td data-label="">
-                      <div className="flex justify-end gap-1.5">
-                        <button onClick={() => openEdit(faq)} className="sh-btn sh-btn-ghost">
-                          <Pencil className="h-3 w-3" /> Edit
-                        </button>
-                        <button onClick={() => setDeleteConfirm(faq.id)} aria-label="Delete" title="Delete" className="sh-btn sh-btn-danger">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                      <button onClick={() => openEdit(faq)} className="sh-btn sh-btn-ghost">
+                        <Pencil className="h-3 w-3" /> Edit
+                      </button>
+                      <button onClick={() => setDeleteConfirm(faq.id)} aria-label="Delete" title="Delete" className="sh-btn sh-btn-danger">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </ul>
+            </section>
+          ))
         )}
       </PageBody>
 
@@ -322,20 +346,35 @@ export default function FaqPage() {
           </div>
           <div>
             <label className={labelCls}>Page</label>
-            <input
-              list="faq-pages"
+            <select
               className={inputCls}
-              placeholder="home"
-              value={form.page ?? ""}
-              onChange={(e) => setForm({ ...form, page: e.target.value })}
-            />
-            <datalist id="faq-pages">
+              value={newPageMode ? NEW_PAGE : form.page || DEFAULT_FAQ_PAGE}
+              onChange={(e) => {
+                if (e.target.value === NEW_PAGE) {
+                  setNewPageMode(true);
+                  setForm({ ...form, page: "" });
+                } else {
+                  setNewPageMode(false);
+                  setForm({ ...form, page: e.target.value });
+                }
+              }}
+            >
               {pages.map((p) => (
-                <option key={p} value={p} />
+                <option key={p} value={p}>{pageLabel(p)} ({p})</option>
               ))}
-            </datalist>
+              <option value={NEW_PAGE}>＋ New page…</option>
+            </select>
+            {newPageMode && (
+              <input
+                autoFocus
+                className={inputCls + " mt-2"}
+                placeholder="New page name, e.g. pricing"
+                value={form.page ?? ""}
+                onChange={(e) => setForm({ ...form, page: normalizePageKey(e.target.value) })}
+              />
+            )}
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              Which page shows this question. Pick one or type a new page name. &quot;home&quot; is the landing page.
+              Pick the page that shows this question. A new page name is saved in the list after you save.
             </div>
           </div>
           <div className="flex flex-wrap items-end gap-6">
