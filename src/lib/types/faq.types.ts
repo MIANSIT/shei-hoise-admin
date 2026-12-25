@@ -5,10 +5,14 @@ export interface Faq {
   question_bn: string;
   answer_bn: string;
   sort_order: number;
+  /** Which page shows this FAQ (e.g. "home"). Missing/empty = "home". */
+  page?: string | null;
   is_published: boolean;
   created_at: string;
   updated_at: string;
 }
+
+export const DEFAULT_FAQ_PAGE = "home";
 
 export type FaqInput = Omit<Faq, "id" | "created_at" | "updated_at">;
 

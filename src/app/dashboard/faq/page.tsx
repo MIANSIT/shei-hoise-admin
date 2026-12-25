@@ -7,7 +7,9 @@ import { useSheiNotification } from "@/lib/hooks/useSheiNotification";
 import { getFaqs } from "@/lib/queries/faq/getFaqs";
 import { createFaq, updateFaq } from "@/lib/queries/faq/saveFaq";
 import { deleteFaq } from "@/lib/queries/faq/deleteFaq";
-import { Faq, FaqInput, hasPlaceholder } from "@/lib/types/faq.types";
+import { Faq, FaqInput, hasPlaceholder, DEFAULT_FAQ_PAGE } from "@/lib/types/faq.types";
+import { answerToEditorHtml, answerToPlainText, isEmptyAnswer } from "@/lib/utils/faqHtml";
+import { RichTextEditor } from "@/app/component/faq/RichTextEditor";
 
 import {
   Empty, FilterBar, HeaderActions, PageBody, Pill, SearchBox, Skeleton, Tabs,
@@ -28,6 +30,7 @@ const emptyForm: FaqInput = {
   question_bn: "",
   answer_bn: "",
   sort_order: 0,
+  page: DEFAULT_FAQ_PAGE,
   is_published: true,
 };
 
@@ -41,6 +44,7 @@ export default function FaqPage() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<FaqTab>("all");
+  const [pageFilter, setPageFilter] = useState("all");
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Faq | null>(null);
@@ -78,6 +82,7 @@ export default function FaqPage() {
       question_bn: faq.question_bn,
       answer_bn: faq.answer_bn,
       sort_order: faq.sort_order,
+      page: faq.page || DEFAULT_FAQ_PAGE,
       is_published: faq.is_published,
     });
     setModalOpen(true);
@@ -89,17 +94,25 @@ export default function FaqPage() {
   };
 
   const handleSave = async () => {
-    if (!form.question_en.trim() || !form.answer_en.trim()) {
-      notifyError("English question and answer are required");
+    if (!form.question_en.trim()) {
+      notifyError("English question is required");
+      return;
+    }
+    if (isEmptyAnswer(form.answer_en)) {
+      notifyError("Answer is required");
       return;
     }
     setSaving(true);
+    const page = (form.page ?? "").trim().toLowerCase().replace(/\s+/g, "-") || DEFAULT_FAQ_PAGE;
     const payload: FaqInput = {
       ...form,
+      // Only sent when it matters, so saving keeps working before the "page"
+      // column exists in the database.
+      ...(page !== DEFAULT_FAQ_PAGE || editing?.page !== undefined ? { page } : { page: undefined }),
       question_en: form.question_en.trim(),
       answer_en: form.answer_en.trim(),
       question_bn: form.question_bn.trim(),
-      answer_bn: form.answer_bn.trim(),
+      answer_bn: isEmptyAnswer(form.answer_bn) ? "" : form.answer_bn.trim(),
     };
     const res = editing ? await updateFaq(editing.id, payload) : await createFaq(payload);
     if (res.success) {
@@ -136,17 +149,24 @@ export default function FaqPage() {
     setDeleteConfirm(null);
   };
 
+  const pages = useMemo(() => {
+    const set = new Set<string>([DEFAULT_FAQ_PAGE]);
+    faqs.forEach((f) => set.add(f.page || DEFAULT_FAQ_PAGE));
+    return Array.from(set).sort();
+  }, [faqs]);
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return faqs.filter(
       (f) =>
-        !q ||
+        (pageFilter === "all" || (f.page || DEFAULT_FAQ_PAGE) === pageFilter) &&
+        (!q ||
         f.question_en.toLowerCase().includes(q) ||
-        f.answer_en.toLowerCase().includes(q) ||
+        answerToPlainText(f.answer_en).toLowerCase().includes(q) ||
         f.question_bn.includes(search) ||
-        f.answer_bn.includes(search),
+        answerToPlainText(f.answer_bn).includes(search)),
     );
-  }, [faqs, search]);
+  }, [faqs, search, pageFilter]);
 
   const visible = filtered.filter((f) => matchesTab(f, tab));
 
@@ -161,6 +181,17 @@ export default function FaqPage() {
       <PageBody>
         <FilterBar>
           <SearchBox value={search} onChange={setSearch} placeholder="Search questions and answers" />
+          <select
+            aria-label="Filter by page"
+            className={inputCls + " !w-auto"}
+            value={pageFilter}
+            onChange={(e) => setPageFilter(e.target.value)}
+          >
+            <option value="all">All pages</option>
+            {pages.map((p) => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
           <Tabs
             value={tab}
             onChange={setTab}
@@ -185,7 +216,7 @@ export default function FaqPage() {
             <table className="sh-table">
               <thead>
                 <tr>
-                  <th>#</th><th>Question</th><th>English</th><th>বাংলা</th><th>Status</th><th>Published</th><th />
+                  <th>#</th><th>Question</th><th>Page</th><th>English</th><th>বাংলা</th><th>Status</th><th>Published</th><th />
                 </tr>
               </thead>
               <tbody>
@@ -195,12 +226,13 @@ export default function FaqPage() {
                     <td data-label="Question">
                       <div className="max-w-md">
                         <b className="block">{faq.question_en}</b>
-                        <small className="line-clamp-1 text-muted-foreground">{faq.answer_en}</small>
+                        <small className="line-clamp-1 text-muted-foreground">{answerToPlainText(faq.answer_en)}</small>
                       </div>
                     </td>
+                    <td data-label="Page"><Pill color="blue">{faq.page || DEFAULT_FAQ_PAGE}</Pill></td>
                     {([
-                      ["English", faq.question_en && faq.answer_en],
-                      ["বাংলা", faq.question_bn && faq.answer_bn],
+                      ["English", faq.question_en && !isEmptyAnswer(faq.answer_en)],
+                      ["বাংলা", faq.question_bn && !isEmptyAnswer(faq.answer_bn)],
                     ] as const).map(([lang, done]) => (
                       <td key={lang} data-label={lang}>
                         {done ? <Check className="h-4 w-4 text-emerald-600" aria-label="Filled" /> : <Pill color="rose">Missing</Pill>}
@@ -261,14 +293,14 @@ export default function FaqPage() {
           </div>
           <div>
             <label className={labelCls}>Answer (English) *</label>
-            <textarea
-              rows={5}
-              className={inputCls}
-              value={form.answer_en}
-              onChange={(e) => setForm({ ...form, answer_en: e.target.value })}
+            <RichTextEditor
+              key={`en-${editing?.id ?? "new"}`}
+              ariaLabel="Answer (English)"
+              initialHtml={answerToEditorHtml(form.answer_en)}
+              onChange={(html) => setForm((f) => ({ ...f, answer_en: html }))}
             />
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              {wordCount(form.answer_en)} words · plain text, shown as-is on the landing page
+              {wordCount(answerToPlainText(form.answer_en))} words
             </div>
           </div>
           <div>
@@ -281,12 +313,30 @@ export default function FaqPage() {
           </div>
           <div>
             <label className={labelCls}>উত্তর (বাংলা)</label>
-            <textarea
-              rows={5}
-              className={inputCls}
-              value={form.answer_bn}
-              onChange={(e) => setForm({ ...form, answer_bn: e.target.value })}
+            <RichTextEditor
+              key={`bn-${editing?.id ?? "new"}`}
+              ariaLabel="উত্তর (বাংলা)"
+              initialHtml={answerToEditorHtml(form.answer_bn)}
+              onChange={(html) => setForm((f) => ({ ...f, answer_bn: html }))}
             />
+          </div>
+          <div>
+            <label className={labelCls}>Page</label>
+            <input
+              list="faq-pages"
+              className={inputCls}
+              placeholder="home"
+              value={form.page ?? ""}
+              onChange={(e) => setForm({ ...form, page: e.target.value })}
+            />
+            <datalist id="faq-pages">
+              {pages.map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              Which page shows this question. Pick one or type a new page name. &quot;home&quot; is the landing page.
+            </div>
           </div>
           <div className="flex flex-wrap items-end gap-6">
             <div className="w-32">
