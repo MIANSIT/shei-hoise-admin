@@ -370,7 +370,8 @@ export default function FaqPage() {
                 className={inputCls + " mt-2"}
                 placeholder="New page name, e.g. pricing"
                 value={form.page ?? ""}
-                onChange={(e) => setForm({ ...form, page: normalizePageKey(e.target.value) })}
+                // loose while typing so "_" can be typed; trimmed when saving
+                onChange={(e) => setForm({ ...form, page: e.target.value.toLowerCase().replace(/[^a-z0-9]+/g, "_") })}
               />
             )}
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
